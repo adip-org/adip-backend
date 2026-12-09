@@ -1,0 +1,43 @@
+asyncapi: 3.0.0
+info:
+  title: FarmWise WorkerReplied draft
+  version: 0.2.0
+  description: Logical event delivered via authenticated HTTP; no broker. Crop projection
+    before notifications.
+channels:
+  workerReplied:
+    address: /v1/internal/events/worker-replied
+    messages:
+      WorkerReplied:
+        $ref: '#/components/messages/WorkerReplied'
+operations:
+  deliverWorkerReplied:
+    action: send
+    channel:
+      $ref: '#/channels/workerReplied'
+    messages:
+    - $ref: '#/channels/workerReplied/messages/WorkerReplied'
+components:
+  messages:
+    WorkerReplied:
+      name: WorkerReplied
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          eventId: &id001
+            type: string
+            format: uuid
+          caseId: *id001
+          replyId: *id001
+          recipientId: *id001
+          occurredAt:
+            type: string
+            format: date-time
+        required:
+        - eventId
+        - caseId
+        - replyId
+        - recipientId
+        - occurredAt
+        additionalProperties: false

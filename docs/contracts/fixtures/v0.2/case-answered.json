@@ -1,0 +1,23 @@
+{
+  "id": "00000000-0000-4000-8000-000000000021",
+  "cropName": "Maize",
+  "symptoms": "Synthetic sample leaf spots",
+  "status": "answered",
+  "photoId": "00000000-0000-4000-8000-000000000051",
+  "referralPending": false,
+  "assessment": {
+    "outcome": "uncertain",
+    "label": null,
+    "confidence": null,
+    "reason": "uncertain"
+  },
+  "workerReply": {
+    "id": "00000000-0000-4000-8000-000000000061",
+    "action": "advise",
+    "message": "Demo reply: request field inspection.",
+    "createdAt": "2026-12-09T10:00:00Z",
+    "caseId": "00000000-0000-4000-8000-000000000021"
+  },
+  "createdAt": "2026-12-09T09:00:00Z",
+  "referredAt": "2026-12-09T09:10:00Z"
+}

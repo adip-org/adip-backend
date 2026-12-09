@@ -1,0 +1,3 @@
+# Backend contributor and coding-agent rules
+
+Read [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/README.md](docs/README.md) and the feature guide before changing code. Use the approved contract and existing repo paths. AI assistance is for learning and review; members must understand and author their assessed work, cite assistance and reused libraries as required by SCD. Do not generate or claim fabricated tests, commits, approvals or evidence. Do not add unrelated dependencies, rewrite working scaffolds, edit another owner's app, or expose secrets. Stop and raise a contract change if implementation diverges. Run and report actual tests. All proposed rules require team review; no automatic baseline approval.

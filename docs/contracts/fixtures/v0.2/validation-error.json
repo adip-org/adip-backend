@@ -1,0 +1,11 @@
+{
+  "statusCode": 400,
+  "code": "VALIDATION_ERROR",
+  "message": "Check the highlighted fields.",
+  "fieldErrors": {
+    "symptoms": [
+      "Symptoms are required."
+    ]
+  },
+  "requestId": "fixture-request"
+}
