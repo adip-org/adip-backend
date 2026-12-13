@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -31,10 +32,12 @@ import {
 } from '@app/common';
 import { CropService } from './crop.service';
 import {
+  AssignedLocationsDto,
   CaseDto,
   CaseInputDto,
   CasePageDto,
   LookupPageDto,
+  UpdateCaseDto,
 } from './dto/crop.dto';
 import { MAX_PHOTO_BYTES } from './photo-storage';
 
@@ -55,6 +58,16 @@ export class CropController {
     return this.crops.listAdminAreas(cursor, limit ? Number(limit) : undefined);
   }
 
+  /** GET /v1/admin-areas/assigned: authenticated user's permitted region › zone › woreda */
+  @Get('admin-areas/assigned')
+  @Roles('farmer', 'extension_worker')
+  @ApiOkResponse({ type: AssignedLocationsDto })
+  getAssignedLocations(
+    @CurrentUser() user: AuthUser,
+  ): Promise<AssignedLocationsDto> {
+    return this.crops.getAssignedLocations(user);
+  }
+
   /** GET /v1/crops */
   @Get('crops')
   @ApiOkResponse({ type: LookupPageDto })
@@ -65,16 +78,41 @@ export class CropController {
     return this.crops.listCrops(cursor, limit ? Number(limit) : undefined);
   }
 
-  /** PUT /v1/cases/{caseId} */
+  /** POST /v1/cases: create a new crop report */
+  @Post('cases')
+  @HttpCode(HttpStatus.CREATED)
+  @Roles('farmer')
+  @ApiOkResponse({ type: CaseDto })
+  createCase(
+    @CurrentUser() user: AuthUser,
+    @Body() body: CaseInputDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ): Promise<CaseDto> {
+    return this.crops.createCase(user, body, idempotencyKey);
+  }
+
+  /** PUT /v1/cases/{caseId}: update an existing crop report */
   @Put('cases/:caseId')
   @Roles('farmer')
   @ApiOkResponse({ type: CaseDto })
-  saveCase(
+  replaceCase(
     @Param('caseId', new ParseUUIDPipe({ version: '4' })) caseId: string,
     @CurrentUser() user: AuthUser,
     @Body() body: CaseInputDto,
   ): Promise<CaseDto> {
-    return this.crops.saveCase(caseId, user, body);
+    return this.crops.updateCase(caseId, user, body);
+  }
+
+  /** PATCH /v1/cases/{caseId}: partially update an existing crop report */
+  @Patch('cases/:caseId')
+  @Roles('farmer')
+  @ApiOkResponse({ type: CaseDto })
+  updateCase(
+    @Param('caseId', new ParseUUIDPipe({ version: '4' })) caseId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpdateCaseDto,
+  ): Promise<CaseDto> {
+    return this.crops.updateCase(caseId, user, body);
   }
 
   /** GET /v1/cases */

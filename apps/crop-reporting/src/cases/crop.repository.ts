@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import {
   ConflictError,
@@ -10,6 +10,7 @@ import {
 } from '@app/common';
 import {
   AssessmentDto,
+  AssignedLocationDto,
   CaseDto,
   CasePageDto,
   LookupPageDto,
@@ -118,6 +119,28 @@ export class CropRepository {
     };
   }
 
+  async listAssignedLocations(
+    woredaIds: string[],
+  ): Promise<AssignedLocationDto[]> {
+    if (woredaIds.length === 0) return [];
+    const { rows } = await this.pool.query<AssignedLocationDto>(
+      `SELECT
+         r.id   AS "regionId",
+         r.name AS "regionName",
+         z.id   AS "zoneId",
+         z.name AS "zoneName",
+         w.id   AS "woredaId",
+         w.name AS "woredaName"
+       FROM auth.admin_areas w
+       LEFT JOIN auth.admin_areas z ON z.id = w.parent_id AND z.level = 'zone'
+       LEFT JOIN auth.admin_areas r ON r.id = z.parent_id AND r.level = 'region'
+       WHERE w.id = ANY($1::uuid[]) AND w.level = 'woreda'
+       ORDER BY r.name ASC NULLS LAST, z.name ASC NULLS LAST, w.name ASC, w.id ASC`,
+      [woredaIds],
+    );
+    return rows;
+  }
+
   async listCrops(cursor?: string, limit = 20): Promise<LookupPageDto> {
     const safeLimit = Math.min(Math.max(limit, 1), 100);
     const params: unknown[] = [safeLimit + 1];
@@ -143,14 +166,18 @@ export class CropRepository {
     };
   }
 
-  async saveCase(
-    caseId: string,
+  async createCase(
     farmerId: string,
     cropId: string,
     woredaId: string,
     symptoms: string,
+    idempotencyKey?: string,
   ): Promise<CaseDto> {
     const normalizedSymptoms = symptoms.trim();
+    const reqHash = createHash('sha256')
+      .update(JSON.stringify({ cropId, woredaId, symptoms: normalizedSymptoms }))
+      .digest('hex');
+
     return withTransaction(this.pool, async (client) => {
       const cropCheck = await client.query(
         'SELECT 1 FROM crop_reporting.crops WHERE id = $1',
@@ -160,30 +187,44 @@ export class CropRepository {
         throw new ValidationError({ cropId: ['Unknown crop.'] });
       }
       const areaCheck = await client.query(
-        'SELECT 1 FROM auth.admin_areas WHERE id = $1',
+        "SELECT 1 FROM auth.admin_areas WHERE id = $1 AND level = 'woreda'",
         [woredaId],
       );
       if (!areaCheck.rowCount) {
         throw new ValidationError({ woredaId: ['Unknown woreda.'] });
       }
 
-      const existing = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1 FOR UPDATE OF c`,
-        [caseId],
-      );
-      if (existing.rowCount) {
-        const row = existing.rows[0];
-        if (
-          row.farmer_id === farmerId &&
-          row.crop_id === cropId &&
-          row.woreda_id === woredaId &&
-          row.symptoms === normalizedSymptoms
-        ) {
-          return mapCaseRow(row);
+      if (idempotencyKey) {
+        const keyRes = await client.query<{
+          request_hash: string;
+          state: string;
+          response: CaseDto | null;
+        }>(
+          `SELECT request_hash, state, response
+           FROM crop_reporting.mutation_keys
+           WHERE actor_id = $1 AND route = 'POST:/cases' AND key = $2
+           FOR UPDATE`,
+          [farmerId, idempotencyKey],
+        );
+        if (keyRes.rowCount) {
+          const existing = keyRes.rows[0];
+          if (existing.request_hash !== reqHash) {
+            throw new ConflictError('Idempotency key reused with different content.');
+          }
+          if (existing.state === 'completed' && existing.response) {
+            return existing.response;
+          }
+          throw new ConflictError('Case creation already in progress.');
         }
-        throw new ConflictError('Case ID already exists with different content.');
+        await client.query(
+          `INSERT INTO crop_reporting.mutation_keys
+             (actor_id, route, key, request_hash, state)
+           VALUES ($1, 'POST:/cases', $2, $3, 'in_progress')`,
+          [farmerId, idempotencyKey, reqHash],
+        );
       }
 
+      const caseId = randomUUID();
       await client.query(
         `INSERT INTO crop_reporting.cases
            (id, farmer_id, woreda_id, crop_id, symptoms, status)
@@ -194,7 +235,68 @@ export class CropRepository {
       const created = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
         caseId,
       ]);
-      return mapCaseRow(created.rows[0]);
+      const dto = mapCaseRow(created.rows[0]);
+
+      if (idempotencyKey) {
+        await client.query(
+          `UPDATE crop_reporting.mutation_keys
+           SET state = 'completed', response = $3::jsonb
+           WHERE actor_id = $1 AND route = 'POST:/cases' AND key = $2`,
+          [farmerId, idempotencyKey, JSON.stringify(dto)],
+        );
+      }
+      return dto;
+    });
+  }
+
+  async updateCase(
+    caseId: string,
+    farmerId: string,
+    patch: { cropId?: string; woredaId?: string; symptoms?: string },
+  ): Promise<CaseDto> {
+    return withTransaction(this.pool, async (client) => {
+      const existing = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
+        [caseId, farmerId],
+      );
+      if (!existing.rowCount) throw new NotFoundError();
+      const row = existing.rows[0];
+
+      const nextCropId = patch.cropId ?? row.crop_id;
+      const nextWoredaId = patch.woredaId ?? row.woreda_id;
+      const nextSymptoms =
+        patch.symptoms !== undefined ? patch.symptoms.trim() : row.symptoms;
+
+      if (patch.cropId) {
+        const cropCheck = await client.query(
+          'SELECT 1 FROM crop_reporting.crops WHERE id = $1',
+          [nextCropId],
+        );
+        if (!cropCheck.rowCount) {
+          throw new ValidationError({ cropId: ['Unknown crop.'] });
+        }
+      }
+      if (patch.woredaId) {
+        const areaCheck = await client.query(
+          "SELECT 1 FROM auth.admin_areas WHERE id = $1 AND level = 'woreda'",
+          [nextWoredaId],
+        );
+        if (!areaCheck.rowCount) {
+          throw new ValidationError({ woredaId: ['Unknown woreda.'] });
+        }
+      }
+
+      await client.query(
+        `UPDATE crop_reporting.cases
+         SET crop_id = $2, woreda_id = $3, symptoms = $4
+         WHERE id = $1`,
+        [caseId, nextCropId, nextWoredaId, nextSymptoms],
+      );
+
+      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
+        caseId,
+      ]);
+      return mapCaseRow(updated.rows[0]);
     });
   }
 

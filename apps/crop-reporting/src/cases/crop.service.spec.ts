@@ -44,7 +44,17 @@ describe('CropService', () => {
 
   const makeService = () => {
     const repo = {
-      saveCase: jest.fn().mockResolvedValue({
+      listAssignedLocations: jest.fn().mockResolvedValue([
+        {
+          regionId: '00000000-0000-4000-8000-000000000091',
+          regionName: 'Oromia',
+          zoneId: '00000000-0000-4000-8000-000000000092',
+          zoneName: 'East Shewa',
+          woredaId: woredaA,
+          woredaName: "Ada'a",
+        },
+      ]),
+      createCase: jest.fn().mockResolvedValue({
         id: caseId,
         cropName: 'Maize',
         symptoms: 'Leaf spots',
@@ -56,6 +66,7 @@ describe('CropService', () => {
         createdAt: '2026-12-09T09:00:00.000Z',
         referredAt: null,
       }),
+      updateCase: jest.fn(),
       getPhotoMeta: jest.fn().mockResolvedValue({
         id: 'photo-1',
         caseId,
@@ -79,10 +90,10 @@ describe('CropService', () => {
     return { service: new CropService(repo, config, identity), repo };
   };
 
-  it('rejects saving a case in an unpermitted woreda', async () => {
+  it('rejects creating a case in an unpermitted woreda', async () => {
     const { service } = makeService();
     await expect(
-      service.saveCase(caseId, farmerUser, {
+      service.createCase(farmerUser, {
         cropId: cropMaize,
         woredaId: woredaB,
         symptoms: 'Leaf spots',
@@ -90,20 +101,23 @@ describe('CropService', () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
-  it('saves a case in a permitted woreda', async () => {
+  it('creates a case in a permitted woreda with optional symptoms', async () => {
     const { service, repo } = makeService();
-    const res = await service.saveCase(caseId, farmerUser, {
-      cropId: cropMaize,
-      woredaId: woredaA,
-      symptoms: 'Leaf spots',
-    });
+    const res = await service.createCase(
+      farmerUser,
+      {
+        cropId: cropMaize,
+        woredaId: woredaA,
+      },
+      'idem-1',
+    );
     expect(res.id).toBe(caseId);
-    expect(repo.saveCase).toHaveBeenCalledWith(
-      caseId,
+    expect(repo.createCase).toHaveBeenCalledWith(
       farmerUser.id,
       cropMaize,
       woredaA,
-      'Leaf spots',
+      '',
+      'idem-1',
     );
   });
 
@@ -115,6 +129,42 @@ describe('CropService', () => {
     expect(() => service.referCase(caseId, farmerUser, undefined)).toThrow(
       ValidationError,
     );
+  });
+
+  it('returns assigned hierarchical locations for the authenticated user', async () => {
+    const { service, repo } = makeService();
+    const res = await service.getAssignedLocations(farmerUser);
+    expect(repo.listAssignedLocations).toHaveBeenCalledWith([woredaA]);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      regionName: 'Oromia',
+      zoneName: 'East Shewa',
+      woredaId: woredaA,
+      woredaName: "Ada'a",
+    });
+  });
+
+  it('rejects a farmer with no assigned woredas (fail closed)', async () => {
+    const { service } = makeService();
+    const noWoredaIdentity: IdentityClient = {
+      getUser: jest.fn().mockResolvedValue({
+        id: farmerUser.id,
+        role: 'farmer',
+        woredaIds: [],
+      }),
+    };
+    const restricted = new CropService(
+      {} as unknown as CropRepository,
+      new ConfigService({}),
+      noWoredaIdentity,
+    );
+    await expect(
+      restricted.createCase(farmerUser, {
+        cropId: cropMaize,
+        woredaId: woredaA,
+      }),
+    ).rejects.toThrow(ForbiddenError);
+    expect(service).toBeDefined();
   });
 
   it('denies another farmer accessing photo metadata', async () => {

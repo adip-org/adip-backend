@@ -1,11 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsISO8601,
-  IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 
 export class LookupDto {
@@ -24,21 +23,63 @@ export class LookupPageDto {
   nextCursor!: string | null;
 }
 
+export class AssignedLocationDto {
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  regionId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  regionName!: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  zoneId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  zoneName!: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  woredaId!: string;
+
+  @ApiProperty()
+  woredaName!: string;
+}
+
+export class AssignedLocationsDto {
+  @ApiProperty({ type: [AssignedLocationDto] })
+  items!: AssignedLocationDto[];
+}
+
 export class CaseInputDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID('4')
   cropId!: string;
 
-  @ApiProperty({ minLength: 1, maxLength: 2000 })
+  @ApiPropertyOptional({ maxLength: 2000, default: '' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @MinLength(1)
   @MaxLength(2000)
-  symptoms!: string;
+  symptoms?: string;
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID('4')
   woredaId!: string;
+}
+
+export class UpdateCaseDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
+  cropId?: string;
+
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  symptoms?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID('4')
+  woredaId?: string;
 }
 
 export class AssessmentDto {

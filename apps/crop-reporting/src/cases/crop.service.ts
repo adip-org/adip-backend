@@ -10,11 +10,13 @@ import {
 } from '@app/common';
 import { CropRepository } from './crop.repository';
 import {
+  AssignedLocationsDto,
   CaseDto,
   CaseInputDto,
   CasePageDto,
   LookupPageDto,
   ReplyDto,
+  UpdateCaseDto,
   WorkerRepliedDto,
 } from './dto/crop.dto';
 import {
@@ -45,12 +47,17 @@ export class HttpIdentityClient implements IdentityClient {
   constructor(private readonly config: ConfigService) {}
 
   async getUser(userId: string): Promise<IdentityInfo> {
-    const baseUrl = this.config.get<string>('AUTH_URL', 'http://localhost:3001/v1');
+    const baseUrl = this.config.get<string>('AUTH_URL', 'http://127.0.0.1:3001/v1');
     const token = serviceTokenFor('crop-reporting', this.config);
-    const res = await fetch(`${baseUrl}/internal/users/${userId}`, {
-      headers: { 'x-service-token': token },
-      signal: AbortSignal.timeout(5000),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/internal/users/${userId}`, {
+        headers: { 'x-service-token': token },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
     if (res.status === 404) throw new NotFoundError();
     if (!res.ok) throw new DependencyUnavailableError();
     return (await res.json()) as IdentityInfo;
@@ -64,13 +71,18 @@ export class HttpReplyClient implements ReplyClient {
   async getReply(replyId: string): Promise<ReplyDto> {
     const baseUrl = this.config.get<string>(
       'REVIEW_URL',
-      'http://localhost:3004/v1',
+      'http://127.0.0.1:3004/v1',
     );
     const token = serviceTokenFor('crop-reporting', this.config);
-    const res = await fetch(`${baseUrl}/internal/replies/${replyId}`, {
-      headers: { 'x-service-token': token },
-      signal: AbortSignal.timeout(5000),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/internal/replies/${replyId}`, {
+        headers: { 'x-service-token': token },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
     if (res.status === 404) throw new NotFoundError();
     if (!res.ok) throw new DependencyUnavailableError();
     return (await res.json()) as ReplyDto;
@@ -109,27 +121,51 @@ export class CropService {
     return this.repo.listCrops(cursor, limit);
   }
 
-  async saveCase(
-    caseId: string,
+  async getAssignedLocations(user: AuthUser): Promise<AssignedLocationsDto> {
+    if (!this.identity) return { items: [] };
+    const info = await this.identity.getUser(user.id);
+    const items = await this.repo.listAssignedLocations(info.woredaIds);
+    return { items };
+  }
+
+  async createCase(
     user: AuthUser,
     input: CaseInputDto,
+    idempotencyKey?: string,
   ): Promise<CaseDto> {
     if (this.identity) {
       const info = await this.identity.getUser(user.id);
       if (
-        info.woredaIds.length > 0 &&
+        (info.role === 'farmer' || info.woredaIds.length > 0) &&
         !info.woredaIds.includes(input.woredaId)
       ) {
         throw new ForbiddenError('Woreda is not permitted for this account.');
       }
     }
-    return this.repo.saveCase(
-      caseId,
+    return this.repo.createCase(
       user.id,
       input.cropId,
       input.woredaId,
-      input.symptoms,
+      input.symptoms ?? '',
+      idempotencyKey?.trim() || undefined,
     );
+  }
+
+  async updateCase(
+    caseId: string,
+    user: AuthUser,
+    patch: UpdateCaseDto,
+  ): Promise<CaseDto> {
+    if (patch.woredaId && this.identity) {
+      const info = await this.identity.getUser(user.id);
+      if (
+        (info.role === 'farmer' || info.woredaIds.length > 0) &&
+        !info.woredaIds.includes(patch.woredaId)
+      ) {
+        throw new ForbiddenError('Woreda is not permitted for this account.');
+      }
+    }
+    return this.repo.updateCase(caseId, user.id, patch);
   }
 
   listCases(
