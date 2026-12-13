@@ -613,6 +613,79 @@ export class CropRepository {
     });
   }
 
+  async getReferralTarget(
+    caseId: string,
+    farmerId: string,
+  ): Promise<{
+    caseId: string;
+    farmerId: string;
+    woredaId: string;
+    reason: string;
+  }> {
+    const res = await this.pool.query<{
+      farmer_id: string;
+      woreda_id: string;
+      reason: string | null;
+    }>(
+      `SELECT c.farmer_id, c.woreda_id,
+              (
+                SELECT j.payload->>'reason'
+                FROM crop_reporting.jobs j
+                WHERE j.case_id = c.id AND j.kind = 'referral'
+                ORDER BY j.next_at DESC
+                LIMIT 1
+              ) AS reason
+       FROM crop_reporting.cases c
+       WHERE c.id = $1 AND c.farmer_id = $2`,
+      [caseId, farmerId],
+    );
+    if (!res.rowCount) throw new NotFoundError();
+    const reason = (res.rows[0].reason ?? 'farmer_requested').trim();
+    return {
+      caseId,
+      farmerId: res.rows[0].farmer_id,
+      woredaId: res.rows[0].woreda_id,
+      reason: reason.slice(0, 200) || 'farmer_requested',
+    };
+  }
+
+  /** Expert-review accepted the case. Clear the retry flag without regressing an answer. */
+  async markReferralAccepted(
+    caseId: string,
+    farmerId: string,
+    idempotencyKey: string,
+  ): Promise<CaseDto> {
+    const route = `POST:/cases/${caseId}/refer`;
+    return withTransaction(this.pool, async (client) => {
+      await client.query(
+        `UPDATE crop_reporting.cases
+         SET status = CASE WHEN status = 'answered' THEN status ELSE 'referred' END,
+             referral_pending = false,
+             referred_at = COALESCE(referred_at, now())
+         WHERE id = $1 AND farmer_id = $2`,
+        [caseId, farmerId],
+      );
+      await client.query(
+        `UPDATE crop_reporting.jobs
+         SET state = 'completed'
+         WHERE case_id = $1 AND kind = 'referral' AND state IN ('queued', 'leased')`,
+        [caseId],
+      );
+      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
+        caseId,
+      ]);
+      if (!updated.rowCount) throw new NotFoundError();
+      const dto = mapCaseRow(updated.rows[0]);
+      await client.query(
+        `UPDATE crop_reporting.mutation_keys
+         SET response = $4::jsonb, state = 'completed'
+         WHERE actor_id = $1 AND route = $2 AND key = $3`,
+        [farmerId, route, idempotencyKey, JSON.stringify(dto)],
+      );
+      return dto;
+    });
+  }
+
   async projectWorkerReply(
     event: WorkerRepliedDto,
     reply: ReplyDto,

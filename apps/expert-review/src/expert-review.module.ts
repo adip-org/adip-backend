@@ -5,6 +5,9 @@ import {
   HealthModule,
   configModule,
 } from '@app/common';
+import { InternalReferralController } from './referrals/internal-referral.controller';
+import { ReferralRepository } from './referrals/referral.repository';
+import { ReferralService } from './referrals/referral.service';
 
 /**
  * expert-review service (owner: Eyobed).
@@ -18,5 +21,7 @@ import {
     AuthVerifierModule,
     HealthModule.forService('expert-review'),
   ],
+  controllers: [InternalReferralController],
+  providers: [ReferralRepository, ReferralService],
 })
 export class ExpertReviewModule {}

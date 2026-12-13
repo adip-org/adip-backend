@@ -27,6 +27,7 @@ import {
 
 export const IDENTITY_CLIENT = Symbol('IDENTITY_CLIENT');
 export const REPLY_CLIENT = Symbol('REPLY_CLIENT');
+export const REVIEW_CLIENT = Symbol('REVIEW_CLIENT');
 
 export interface IdentityInfo {
   id: string;
@@ -40,6 +41,17 @@ export interface IdentityClient {
 
 export interface ReplyClient {
   getReply(replyId: string): Promise<ReplyDto>;
+}
+
+export interface ReviewReferral {
+  caseId: string;
+  farmerId: string;
+  woredaId: string;
+  reason: string;
+}
+
+export interface ReviewClient {
+  createReferral(body: ReviewReferral): Promise<{ id: string; caseId: string }>;
 }
 
 @Injectable()
@@ -89,6 +101,37 @@ export class HttpReplyClient implements ReplyClient {
   }
 }
 
+@Injectable()
+export class HttpReviewClient implements ReviewClient {
+  constructor(private readonly config: ConfigService) {}
+
+  async createReferral(
+    body: ReviewReferral,
+  ): Promise<{ id: string; caseId: string }> {
+    const baseUrl = this.config.get<string>(
+      'REVIEW_URL',
+      'http://127.0.0.1:3004/v1',
+    );
+    const token = serviceTokenFor('crop-reporting', this.config);
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/internal/referrals`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-service-token': token,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
+    if (!res.ok) throw new DependencyUnavailableError();
+    return (await res.json()) as { id: string; caseId: string };
+  }
+}
+
 function serviceTokenFor(caller: string, config: ConfigService): string {
   const raw = config.get<string>('INTERNAL_SERVICE_CREDENTIALS', '');
   for (const pair of raw.split(',')) {
@@ -109,6 +152,7 @@ export class CropService {
     config: ConfigService,
     @Optional() @Inject(IDENTITY_CLIENT) private readonly identity?: IdentityClient,
     @Optional() @Inject(REPLY_CLIENT) private readonly replies?: ReplyClient,
+    @Optional() @Inject(REVIEW_CLIENT) private readonly review?: ReviewClient,
   ) {
     this.storageDir = config.get<string>('PHOTO_STORAGE_DIR', './data/photos');
   }
@@ -236,7 +280,31 @@ export class CropService {
         'Idempotency-Key': ['Idempotency-Key header is required.'],
       });
     }
-    return this.repo.requestManualReferral(caseId, user.id, idempotencyKey.trim());
+    return this.deliverReferral(caseId, user, idempotencyKey.trim());
+  }
+
+  /**
+   * Store the local referral job first. Expert-review is called after that.
+   * If it is down, the case stays referralPending so the queued job can retry.
+   */
+  private async deliverReferral(
+    caseId: string,
+    user: AuthUser,
+    idempotencyKey: string,
+  ): Promise<CaseDto> {
+    const saved = await this.repo.requestManualReferral(
+      caseId,
+      user.id,
+      idempotencyKey,
+    );
+    if (!saved.referralPending || !this.review) return saved;
+    try {
+      const target = await this.repo.getReferralTarget(caseId, user.id);
+      await this.review.createReferral(target);
+    } catch {
+      return saved;
+    }
+    return this.repo.markReferralAccepted(caseId, user.id, idempotencyKey);
   }
 
   async getCaseInternal(caseId: string, actorId: string): Promise<CaseDto> {

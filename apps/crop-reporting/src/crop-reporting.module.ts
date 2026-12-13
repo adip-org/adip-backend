@@ -11,8 +11,10 @@ import {
   CropService,
   HttpIdentityClient,
   HttpReplyClient,
+  HttpReviewClient,
   IDENTITY_CLIENT,
   REPLY_CLIENT,
+  REVIEW_CLIENT,
 } from './cases/crop.service';
 import { InternalCropController } from './cases/internal-crop.controller';
 
@@ -34,6 +36,7 @@ import { InternalCropController } from './cases/internal-crop.controller';
     CropService,
     { provide: IDENTITY_CLIENT, useClass: HttpIdentityClient },
     { provide: REPLY_CLIENT, useClass: HttpReplyClient },
+    { provide: REVIEW_CLIENT, useClass: HttpReviewClient },
   ],
 })
 export class CropReportingModule {}
