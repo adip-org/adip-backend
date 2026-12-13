@@ -1,0 +1,88 @@
+# FarmWise local stack: PostgreSQL, one-shot migration/seed job, six services.
+#   npm run setup:env          (first time: creates .env)
+#   docker compose up -d --build
+# Services reach each other by name (http://auth:3001/v1). The five public
+# services publish loopback ports; ai-assessment and postgres stay internal
+# (postgres is published on loopback only for local tools and migrations).
+
+x-service: &service
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file: .env
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-adip}
+      POSTGRES_USER: ${POSTGRES_USER:-adip_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run npm run setup:env first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: tools
+    env_file: .env
+    environment:
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-adip_migrator}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
+    command: ["node", "database/migrate.mjs", "--seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: auth } }
+    environment:
+      PORT: "3001"
+      AUTH_DATABASE_URL: postgres://adip_auth:${AUTH_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
+    ports: ["127.0.0.1:3001:3001"]
+
+  crop-reporting:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: crop-reporting } }
+    environment: { PORT: "3002" }
+    ports: ["127.0.0.1:3002:3002"]
+    volumes: [photos:/data/photos]
+
+  ai-assessment:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: ai-assessment } }
+    environment: { PORT: "3003" }
+    # internal only: no host port
+
+  expert-review:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: expert-review } }
+    environment: { PORT: "3004" }
+    ports: ["127.0.0.1:3004:3004"]
+
+  notifications:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: notifications } }
+    environment: { PORT: "3005" }
+    ports: ["127.0.0.1:3005:3005"]
+
+  report-management:
+    <<: *service
+    build: { context: ., dockerfile: Dockerfile, args: { APP: report-management } }
+    environment: { PORT: "3006" }
+    ports: ["127.0.0.1:3006:3006"]
+
+volumes:
+  pgdata:
+  photos:
