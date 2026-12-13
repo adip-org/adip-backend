@@ -1,0 +1,3 @@
+# Import this proposed documentation package
+
+Extract into a temporary folder first. Compare against existing backend repository and merge intentionally; README.md, CONTRIBUTING.md, docs/README.md and PR template may already exist. Do not overwrite approved contracts, SCMP or historical evidence. Draft filenames are deliberately separate. Add only reviewed paths on feature/backend-documentation from latest develop. Link actual task and CI IDs; use independent PR review. Existing app code and configuration remain unchanged by this documentation package. The backend path src/backend is assumed from previous plan; adjust after inspecting actual repository. No live build, migrations or deployment verified. No CODEOWNERS generated because GitHub handles not verified.

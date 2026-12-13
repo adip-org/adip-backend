@@ -1,0 +1,63 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  AuthVerifierModule,
+  DatabaseModule,
+  HealthModule,
+  JWT_AUDIENCE_DEFAULT,
+  JWT_ISSUER_DEFAULT,
+  configModule,
+} from '@app/common';
+import { RegistrationController } from './registration/registration.controller';
+import { RegistrationService } from './registration/registration.service';
+import { SessionsController } from './sessions/sessions.controller';
+import {
+  BCRYPT_ROUNDS,
+  SessionsService,
+  TOKEN_CONFIG,
+  type TokenConfig,
+} from './sessions/sessions.service';
+import { InternalUsersController } from './users/internal-users.controller';
+import { UsersRepository } from './users/users.repository';
+
+/** auth service (owner: Habib): login, sign-up, /me, logout, internal identity lookup. */
+@Module({
+  imports: [
+    configModule(['AUTH_DATABASE_URL', 'JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY']),
+    DatabaseModule.forService('AUTH_DATABASE_URL'),
+    AuthVerifierModule,
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
+    HealthModule.forService('auth'),
+  ],
+  controllers: [
+    SessionsController,
+    RegistrationController,
+    InternalUsersController,
+  ],
+  providers: [
+    UsersRepository,
+    SessionsService,
+    RegistrationService,
+    {
+      provide: TOKEN_CONFIG,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): TokenConfig => ({
+        privateKey: config.getOrThrow<string>('JWT_PRIVATE_KEY'),
+        issuer: config.get<string>('JWT_ISSUER', JWT_ISSUER_DEFAULT),
+        audience: config.get<string>('JWT_AUDIENCE', JWT_AUDIENCE_DEFAULT),
+        ttlSeconds: Number(
+          config.get('JWT_TTL_SECONDS', ACCESS_TOKEN_TTL_SECONDS),
+        ),
+      }),
+    },
+    {
+      provide: BCRYPT_ROUNDS,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        Number(config.get('BCRYPT_ROUNDS', 12)),
+    },
+  ],
+})
+export class AuthModule {}
