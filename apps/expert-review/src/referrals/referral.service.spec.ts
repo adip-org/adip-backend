@@ -15,9 +15,8 @@ describe('ReferralService', () => {
   };
 
   it('returns the same referral when the same case is sent again', async () => {
-    const repo = {
-      createOrGet: jest.fn().mockResolvedValue(stored),
-    } as unknown as ReferralRepository;
+    const createOrGet = jest.fn().mockResolvedValue(stored);
+    const repo = { createOrGet } as unknown as ReferralRepository;
     const service = new ReferralService(repo);
 
     const first = await service.create(body);
@@ -25,7 +24,7 @@ describe('ReferralService', () => {
 
     expect(replay).toEqual(first);
     expect(replay.id).toBe(stored.id);
-    expect(repo.createOrGet).toHaveBeenNthCalledWith(1, body);
-    expect(repo.createOrGet).toHaveBeenNthCalledWith(2, body);
+    expect(createOrGet).toHaveBeenNthCalledWith(1, body);
+    expect(createOrGet).toHaveBeenNthCalledWith(2, body);
   });
 });

@@ -8,6 +8,17 @@ import {
 import { InternalReferralController } from './referrals/internal-referral.controller';
 import { ReferralRepository } from './referrals/referral.repository';
 import { ReferralService } from './referrals/referral.service';
+import {
+  CROP_CASE_ADAPTER,
+  HttpCropCaseAdapter,
+} from './worker/adapters/crop-case.adapter';
+import {
+  IDENTITY_ADAPTER,
+  HttpIdentityAdapter,
+} from './worker/adapters/identity.adapter';
+import { WorkerController } from './worker/worker.controller';
+import { WorkerRepository } from './worker/worker.repository';
+import { WorkerService } from './worker/worker.service';
 
 /**
  * expert-review service (owner: Eyobed).
@@ -21,7 +32,14 @@ import { ReferralService } from './referrals/referral.service';
     AuthVerifierModule,
     HealthModule.forService('expert-review'),
   ],
-  controllers: [InternalReferralController],
-  providers: [ReferralRepository, ReferralService],
+  controllers: [InternalReferralController, WorkerController],
+  providers: [
+    ReferralRepository,
+    ReferralService,
+    WorkerRepository,
+    WorkerService,
+    { provide: IDENTITY_ADAPTER, useClass: HttpIdentityAdapter },
+    { provide: CROP_CASE_ADAPTER, useClass: HttpCropCaseAdapter },
+  ],
 })
 export class ExpertReviewModule {}
