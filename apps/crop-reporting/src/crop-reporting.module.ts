@@ -1,16 +1,39 @@
 import { Module } from '@nestjs/common';
-import { AuthVerifierModule, HealthModule, configModule } from '@app/common';
+import {
+  AuthVerifierModule,
+  DatabaseModule,
+  HealthModule,
+  configModule,
+} from '@app/common';
+import { CropController } from './cases/crop.controller';
+import { CropRepository } from './cases/crop.repository';
+import {
+  CropService,
+  HttpIdentityClient,
+  HttpReplyClient,
+  IDENTITY_CLIENT,
+  REPLY_CLIENT,
+} from './cases/crop.service';
+import { InternalCropController } from './cases/internal-crop.controller';
 
 /**
- * crop-reporting service (owner: Henok). Workspace skeleton only:
- * config, token verification and /health. Features go in ./<feature>/ folders,
- * see AGENTS.md and docs/features/.
+ * crop-reporting service (owner: Henok):
+ * lookup areas/crops, durable case persistence, protected photos,
+ * manual referral, internal scoped reads, and WorkerReplied projection.
  */
 @Module({
   imports: [
-    configModule([]),
+    configModule(['CROP_DATABASE_URL', 'JWT_PUBLIC_KEY']),
+    DatabaseModule.forService('CROP_DATABASE_URL'),
     AuthVerifierModule,
     HealthModule.forService('crop-reporting'),
+  ],
+  controllers: [CropController, InternalCropController],
+  providers: [
+    CropRepository,
+    CropService,
+    { provide: IDENTITY_CLIENT, useClass: HttpIdentityClient },
+    { provide: REPLY_CLIENT, useClass: HttpReplyClient },
   ],
 })
 export class CropReportingModule {}
