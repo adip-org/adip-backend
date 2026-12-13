@@ -1,0 +1,1271 @@
+level,pcode,name,parent_pcode
+region,ETH.001,Tigray,
+region,ETH.002,Afar,
+region,ETH.003,Amhara,
+region,ETH.004,Oromia,
+region,ETH.005,Somali,
+region,ETH.006,Benishangul-Gumuz,
+region,ETH.007,Central Ethiopia,
+region,ETH.008,South Ethiopia,
+region,ETH.009,South West Ethiopia,
+region,ETH.010,Gambela,
+region,ETH.011,Harari,
+region,ETH.012,Addis Ababa,
+region,ETH.013,Dire Dawa,
+region,ETH.014,Sidama,
+region,ETH.015,Contested,
+zone,ETH.001.001,North Western,ETH.001
+zone,ETH.001.002,Central,ETH.001
+zone,ETH.001.003,Eastern,ETH.001
+zone,ETH.001.004,Southern,ETH.001
+zone,ETH.001.005,South Eastern,ETH.001
+zone,ETH.001.006,Mekelle,ETH.001
+zone,ETH.002.001,Awsi /Zone 1,ETH.002
+zone,ETH.002.002,Kilbati /Zone 2,ETH.002
+zone,ETH.002.003,Gabi /Zone 3,ETH.002
+zone,ETH.002.004,Fanti /Zone 4,ETH.002
+zone,ETH.002.005,Hari /Zone 5,ETH.002
+zone,ETH.002.006,Mahi /Zone 6,ETH.002
+zone,ETH.003.001,North Gondar,ETH.003
+zone,ETH.003.002,South Gondar,ETH.003
+zone,ETH.003.003,North Wello,ETH.003
+zone,ETH.003.004,South Wello,ETH.003
+zone,ETH.003.005,North Shewa (AM),ETH.003
+zone,ETH.003.006,East Gojam,ETH.003
+zone,ETH.003.007,West Gojam,ETH.003
+zone,ETH.003.008,Wag Hamra,ETH.003
+zone,ETH.003.009,Awi,ETH.003
+zone,ETH.003.010,Oromo Nationality Administration,ETH.003
+zone,ETH.003.011,Central Gondar,ETH.003
+zone,ETH.003.012,West Gondar,ETH.003
+zone,ETH.003.013,North Gojam,ETH.003
+zone,ETH.003.014,Bahir Dar town Admin,ETH.003
+zone,ETH.004.001,West Wellega,ETH.004
+zone,ETH.004.002,East Wellega,ETH.004
+zone,ETH.004.003,Ilu Aba Bora,ETH.004
+zone,ETH.004.004,Jimma,ETH.004
+zone,ETH.004.005,West Shewa,ETH.004
+zone,ETH.004.006,North Shewa (OR),ETH.004
+zone,ETH.004.007,East Shewa,ETH.004
+zone,ETH.004.008,Arsi,ETH.004
+zone,ETH.004.009,West Hararge,ETH.004
+zone,ETH.004.010,East Hararge,ETH.004
+zone,ETH.004.011,Bale,ETH.004
+zone,ETH.004.012,Borena,ETH.004
+zone,ETH.004.013,South West Shewa,ETH.004
+zone,ETH.004.014,Guji,ETH.004
+zone,ETH.004.015,West Guji,ETH.004
+zone,ETH.004.016,Buno Bedele,ETH.004
+zone,ETH.004.017,West Arsi,ETH.004
+zone,ETH.004.018,Kelem Wellega,ETH.004
+zone,ETH.004.019,Horo Gudru Wellega,ETH.004
+zone,ETH.004.020,Shager City,ETH.004
+zone,ETH.004.021,East Bale,ETH.004
+zone,ETH.004.022,East Borena,ETH.004
+zone,ETH.005.001,Siti,ETH.005
+zone,ETH.005.002,Fafan,ETH.005
+zone,ETH.005.003,Jarar,ETH.005
+zone,ETH.005.004,Erer,ETH.005
+zone,ETH.005.005,Korahe,ETH.005
+zone,ETH.005.006,Shabelle,ETH.005
+zone,ETH.005.007,Doolo,ETH.005
+zone,ETH.005.008,Afder,ETH.005
+zone,ETH.005.009,Liban,ETH.005
+zone,ETH.005.010,Nogob,ETH.005
+zone,ETH.005.011,Daawa,ETH.005
+zone,ETH.006.001,Metekel,ETH.006
+zone,ETH.006.002,Assosa,ETH.006
+zone,ETH.006.003,Kamashi,ETH.006
+zone,ETH.006.004,Mao-komo Special,ETH.006
+zone,ETH.007.001,Kebena Special,ETH.007
+zone,ETH.007.002,Guraghe,ETH.007
+zone,ETH.007.003,Hadiya,ETH.007
+zone,ETH.007.004,Kembata,ETH.007
+zone,ETH.007.005,East Guraghe,ETH.007
+zone,ETH.007.006,Halaba,ETH.007
+zone,ETH.007.007,Siltie,ETH.007
+zone,ETH.007.008,Yem,ETH.007
+zone,ETH.007.009,Mareko Special,ETH.007
+zone,ETH.007.010,Tembaro Special,ETH.007
+zone,ETH.008.001,Wolayita,ETH.008
+zone,ETH.008.002,Gamo,ETH.008
+zone,ETH.008.003,Gofa,ETH.008
+zone,ETH.008.004,Basketo,ETH.008
+zone,ETH.008.005,Ari,ETH.008
+zone,ETH.008.006,Alle Special,ETH.008
+zone,ETH.008.007,Derashe,ETH.008
+zone,ETH.008.008,Kore,ETH.008
+zone,ETH.008.009,Konso,ETH.008
+zone,ETH.008.010,Burji,ETH.008
+zone,ETH.008.011,Gedeo,ETH.008
+zone,ETH.008.012,South Omo,ETH.008
+zone,ETH.009.001,Sheka,ETH.009
+zone,ETH.009.002,Kefa,ETH.009
+zone,ETH.009.003,Bench Sheko,ETH.009
+zone,ETH.009.004,Dawuro,ETH.009
+zone,ETH.009.005,West Omo,ETH.009
+zone,ETH.009.006,Konta,ETH.009
+zone,ETH.010.001,Nuwer,ETH.010
+zone,ETH.010.002,Agnewak,ETH.010
+zone,ETH.010.003,Majang,ETH.010
+zone,ETH.010.004,Itang Special,ETH.010
+zone,ETH.011.001,Harari,ETH.011
+zone,ETH.012.001,Region 14,ETH.012
+zone,ETH.013.001,Dire Dawa urban,ETH.013
+zone,ETH.013.002,Dire Dawa rural,ETH.013
+zone,ETH.014.001,Hawassa town Admin,ETH.014
+zone,ETH.014.002,Northern,ETH.014
+zone,ETH.014.003,Central,ETH.014
+zone,ETH.014.004,Southern,ETH.014
+zone,ETH.014.005,Eastern,ETH.014
+zone,ETH.015.001,Area 1,ETH.015
+zone,ETH.015.002,Area 2,ETH.015
+zone,ETH.015.003,Area 3,ETH.015
+woreda,ETH.001.001.001,Tahtay Adiyabo,ETH.001.001
+woreda,ETH.001.001.002,Zana,ETH.001.001
+woreda,ETH.001.001.003,Tahtay Koraro,ETH.001.001
+woreda,ETH.001.001.004,Asgede,ETH.001.001
+woreda,ETH.001.001.005,Sheraro town,ETH.001.001
+woreda,ETH.001.001.006,Shire Endaslasie town,ETH.001.001
+woreda,ETH.001.001.007,Laelay Koraro,ETH.001.001
+woreda,ETH.001.001.008,Seyemti Adyabo,ETH.001.001
+woreda,ETH.001.001.009,Adi Daero,ETH.001.001
+woreda,ETH.001.001.010,Maekel Adiyabo,ETH.001.001
+woreda,ETH.001.001.011,Tsimbla,ETH.001.001
+woreda,ETH.001.001.012,Endabaguna town,ETH.001.001
+woreda,ETH.001.002.001,Chila,ETH.001.002
+woreda,ETH.001.002.002,Aheferom,ETH.001.002
+woreda,ETH.001.002.003,Endaba Tsahma,ETH.001.002
+woreda,ETH.001.002.004,Adwa,ETH.001.002
+woreda,ETH.001.002.005,Laelay Maychew,ETH.001.002
+woreda,ETH.001.002.006,Tahtay Maychew,ETH.001.002
+woreda,ETH.001.002.007,Adet,ETH.001.002
+woreda,ETH.001.002.008,Kola Tembien,ETH.001.002
+woreda,ETH.001.002.009,Naeder,ETH.001.002
+woreda,ETH.001.002.010,Abergele (TG),ETH.001.002
+woreda,ETH.001.002.011,Abiy Adi town,ETH.001.002
+woreda,ETH.001.002.012,Adwa town,ETH.001.002
+woreda,ETH.001.002.013,Axum town,ETH.001.002
+woreda,ETH.001.002.014,Rama Adi Arbaete,ETH.001.002
+woreda,ETH.001.002.015,Ahsea,ETH.001.002
+woreda,ETH.001.002.016,Egela,ETH.001.002
+woreda,ETH.001.002.017,Hahayle,ETH.001.002
+woreda,ETH.001.002.018,Endafelasi,ETH.001.002
+woreda,ETH.001.002.019,Emba Sieneti,ETH.001.002
+woreda,ETH.001.002.020,Enticho town,ETH.001.002
+woreda,ETH.001.002.021,Keyhe tekli,ETH.001.002
+woreda,ETH.001.002.022,Tanqua Melashe,ETH.001.002
+woreda,ETH.001.003.001,Gulo Mekeda,ETH.001.003
+woreda,ETH.001.003.002,Erob,ETH.001.003
+woreda,ETH.001.003.003,Sebuha Saesie,ETH.001.003
+woreda,ETH.001.003.004,Ganta Afeshum,ETH.001.003
+woreda,ETH.001.003.005,Hawzen,ETH.001.003
+woreda,ETH.001.003.006,Kilte Awulaelo,ETH.001.003
+woreda,ETH.001.003.007,Atsbi,ETH.001.003
+woreda,ETH.001.003.008,Adigrat town,ETH.001.003
+woreda,ETH.001.003.009,Wukro town,ETH.001.003
+woreda,ETH.001.003.010,Bizet,ETH.001.003
+woreda,ETH.001.003.011,Edaga Hamus town,ETH.001.003
+woreda,ETH.001.003.012,Hawzen town,ETH.001.003
+woreda,ETH.001.003.013,Freweyni town,ETH.001.003
+woreda,ETH.001.003.014,Tsaeda Emba,ETH.001.003
+woreda,ETH.001.003.015,Atsbi town,ETH.001.003
+woreda,ETH.001.003.016,Agulae,ETH.001.003
+woreda,ETH.001.003.017,Geraleta,ETH.001.003
+woreda,ETH.001.003.018,Zala Anbesa town,ETH.001.003
+woreda,ETH.001.004.001,Selewa,ETH.001.004
+woreda,ETH.001.004.002,Bora (TG),ETH.001.004
+woreda,ETH.001.004.003,Neqsege,ETH.001.004
+woreda,ETH.001.004.004,Emba Alaje,ETH.001.004
+woreda,ETH.001.004.005,Endamehoni,ETH.001.004
+woreda,ETH.001.004.006,Raya Azebo,ETH.001.004
+woreda,ETH.001.004.007,Maichew town,ETH.001.004
+woreda,ETH.001.004.008,Mekhoni town,ETH.001.004
+woreda,ETH.001.005.001,Saharti,ETH.001.005
+woreda,ETH.001.005.002,Enderta,ETH.001.005
+woreda,ETH.001.005.003,Hintalo,ETH.001.005
+woreda,ETH.001.005.004,Degua Temben,ETH.001.005
+woreda,ETH.001.005.005,Hagere Selam town,ETH.001.005
+woreda,ETH.001.005.006,Samre,ETH.001.005
+woreda,ETH.001.005.007,Adigudom,ETH.001.005
+woreda,ETH.001.005.008,Wajirat,ETH.001.005
+woreda,ETH.001.006.001,Kuiha Sub City,ETH.001.006
+woreda,ETH.001.006.002,Hadnet Sub City,ETH.001.006
+woreda,ETH.001.006.003,Ayder Sub City,ETH.001.006
+woreda,ETH.001.006.004,Hawelti Sub City,ETH.001.006
+woreda,ETH.001.006.005,Adihaki Sub City,ETH.001.006
+woreda,ETH.001.006.006,Qedamay Weyane Sub City,ETH.001.006
+woreda,ETH.001.006.007,Semen Sub City,ETH.001.006
+woreda,ETH.002.001.001,Dubti,ETH.002.001
+woreda,ETH.002.001.002,Elidar,ETH.002.001
+woreda,ETH.002.001.003,Asayita,ETH.002.001
+woreda,ETH.002.001.004,Afambo,ETH.002.001
+woreda,ETH.002.001.005,Mile,ETH.002.001
+woreda,ETH.002.001.006,Chifra,ETH.002.001
+woreda,ETH.002.001.007,Dubti town,ETH.002.001
+woreda,ETH.002.001.008,Kori,ETH.002.001
+woreda,ETH.002.001.009,Adar,ETH.002.001
+woreda,ETH.002.001.010,Asayita town,ETH.002.001
+woreda,ETH.002.001.011,Mile town,ETH.002.001
+woreda,ETH.002.001.012,Chifra town,ETH.002.001
+woreda,ETH.002.001.013,Samera Logiya town,ETH.002.001
+woreda,ETH.002.002.001,Erebti,ETH.002.002
+woreda,ETH.002.002.002,Kunneba,ETH.002.002
+woreda,ETH.002.002.003,Abaala,ETH.002.002
+woreda,ETH.002.002.004,Megale,ETH.002.002
+woreda,ETH.002.002.005,Berahile,ETH.002.002
+woreda,ETH.002.002.006,Dalol,ETH.002.002
+woreda,ETH.002.002.007,Afdera,ETH.002.002
+woreda,ETH.002.002.008,Bidu,ETH.002.002
+woreda,ETH.002.002.009,Abaala town,ETH.002.002
+woreda,ETH.002.002.010,Wasama,ETH.002.002
+woreda,ETH.002.003.001,Amibara,ETH.002.003
+woreda,ETH.002.003.002,Awash Fantale,ETH.002.003
+woreda,ETH.002.003.003,Gewane,ETH.002.003
+woreda,ETH.002.003.004,Dulecha,ETH.002.003
+woreda,ETH.002.003.005,Gala'alu,ETH.002.003
+woreda,ETH.002.003.006,Arguba,ETH.002.003
+woreda,ETH.002.003.007,Hanruka,ETH.002.003
+woreda,ETH.002.003.008,Abida,ETH.002.003
+woreda,ETH.002.003.009,Borimodaytu,ETH.002.003
+woreda,ETH.002.003.010,Werer,ETH.002.003
+woreda,ETH.002.003.011,Awash town,ETH.002.003
+woreda,ETH.002.004.001,Awra (AF),ETH.002.004
+woreda,ETH.002.004.002,Euwa,ETH.002.004
+woreda,ETH.002.004.003,Teru,ETH.002.004
+woreda,ETH.002.004.004,Yalo,ETH.002.004
+woreda,ETH.002.004.005,Gulina,ETH.002.004
+woreda,ETH.002.004.006,Mabay,ETH.002.004
+woreda,ETH.002.005.001,Telalek,ETH.002.005
+woreda,ETH.002.005.002,Samurobi,ETH.002.005
+woreda,ETH.002.005.003,Dawe,ETH.002.005
+woreda,ETH.002.005.004,Dalefage,ETH.002.005
+woreda,ETH.002.005.005,Hadelela,ETH.002.005
+woreda,ETH.002.006.001,Gerani,ETH.002.006
+woreda,ETH.002.006.002,Kilalu,ETH.002.006
+woreda,ETH.002.006.003,Yangudi,ETH.002.006
+woreda,ETH.002.006.004,Sibaybi,ETH.002.006
+woreda,ETH.003.001.001,Addi Arekay,ETH.003.001
+woreda,ETH.003.001.002,Beyeda,ETH.003.001
+woreda,ETH.003.001.003,Janamora,ETH.003.001
+woreda,ETH.003.001.004,Debark,ETH.003.001
+woreda,ETH.003.001.005,Dabat,ETH.003.001
+woreda,ETH.003.001.006,Dabat town,ETH.003.001
+woreda,ETH.003.001.007,Telemt,ETH.003.001
+woreda,ETH.003.001.008,Debark town,ETH.003.001
+woreda,ETH.003.002.001,Ebenat,ETH.003.002
+woreda,ETH.003.002.002,Libokemekem,ETH.003.002
+woreda,ETH.003.002.003,Fogera,ETH.003.002
+woreda,ETH.003.002.004,Farta,ETH.003.002
+woreda,ETH.003.002.005,Lay Gayint,ETH.003.002
+woreda,ETH.003.002.006,Tach Gayint,ETH.003.002
+woreda,ETH.003.002.007,Semada,ETH.003.002
+woreda,ETH.003.002.008,East Esite,ETH.003.002
+woreda,ETH.003.002.009,Dera (AM),ETH.003.002
+woreda,ETH.003.002.010,Debre Tabor town,ETH.003.002
+woreda,ETH.003.002.011,Andabet /West Esite,ETH.003.002
+woreda,ETH.003.002.012,Guna Begemider,ETH.003.002
+woreda,ETH.003.002.013,Mena Meketewa,ETH.003.002
+woreda,ETH.003.002.014,Sede Muja,ETH.003.002
+woreda,ETH.003.002.015,Nefas Mewicha town,ETH.003.002
+woreda,ETH.003.002.016,Wegeda town,ETH.003.002
+woreda,ETH.003.002.017,Ebenat town,ETH.003.002
+woreda,ETH.003.002.018,Hamusit town,ETH.003.002
+woreda,ETH.003.002.019,Woreta town,ETH.003.002
+woreda,ETH.003.002.020,Mekan Eyesuse,ETH.003.002
+woreda,ETH.003.002.021,Adiss Zemen town,ETH.003.002
+woreda,ETH.003.003.001,Bugna,ETH.003.003
+woreda,ETH.003.003.002,Raya Kobo,ETH.003.003
+woreda,ETH.003.003.003,Gidan,ETH.003.003
+woreda,ETH.003.003.004,Meket,ETH.003.003
+woreda,ETH.003.003.005,Wadla,ETH.003.003
+woreda,ETH.003.003.006,Hara town,ETH.003.003
+woreda,ETH.003.003.007,Guba Lafto,ETH.003.003
+woreda,ETH.003.003.008,Habru,ETH.003.003
+woreda,ETH.003.003.009,Woldiya town,ETH.003.003
+woreda,ETH.003.003.010,Lasta,ETH.003.003
+woreda,ETH.003.003.011,Dawunt,ETH.003.003
+woreda,ETH.003.003.012,Gazo,ETH.003.003
+woreda,ETH.003.003.013,Angot,ETH.003.003
+woreda,ETH.003.003.014,Filakit town,ETH.003.003
+woreda,ETH.003.003.015,Gashena town,ETH.003.003
+woreda,ETH.003.003.016,Mersa town,ETH.003.003
+woreda,ETH.003.003.017,Lalibela town,ETH.003.003
+woreda,ETH.003.003.018,Kobo town,ETH.003.003
+woreda,ETH.003.004.001,Argoba,ETH.003.004
+woreda,ETH.003.004.002,Tenta,ETH.003.004
+woreda,ETH.003.004.003,Kutaber,ETH.003.004
+woreda,ETH.003.004.004,Ambasel,ETH.003.004
+woreda,ETH.003.004.005,Thehulederie,ETH.003.004
+woreda,ETH.003.004.006,Delanta,ETH.003.004
+woreda,ETH.003.004.007,Kalu,ETH.003.004
+woreda,ETH.003.004.008,Albuko,ETH.003.004
+woreda,ETH.003.004.009,Dessie Zuria,ETH.003.004
+woreda,ETH.003.004.010,Legambo,ETH.003.004
+woreda,ETH.003.004.011,Sayint,ETH.003.004
+woreda,ETH.003.004.012,Borena /Debresina,ETH.003.004
+woreda,ETH.003.004.013,Kelela,ETH.003.004
+woreda,ETH.003.004.014,Jama,ETH.003.004
+woreda,ETH.003.004.015,Were Ilu,ETH.003.004
+woreda,ETH.003.004.016,Wegde,ETH.003.004
+woreda,ETH.003.004.017,Kombolcha town,ETH.003.004
+woreda,ETH.003.004.018,Dessie town,ETH.003.004
+woreda,ETH.003.004.019,Mehal Sayint,ETH.003.004
+woreda,ETH.003.004.020,Legehida,ETH.003.004
+woreda,ETH.003.004.021,Mekdela,ETH.003.004
+woreda,ETH.003.004.022,Worebabu,ETH.003.004
+woreda,ETH.003.004.023,Wereilu town,ETH.003.004
+woreda,ETH.003.004.024,Wegel tena town,ETH.003.004
+woreda,ETH.003.004.025,Degolo town,ETH.003.004
+woreda,ETH.003.004.026,Kelala town,ETH.003.004
+woreda,ETH.003.004.027,Akeseta town,ETH.003.004
+woreda,ETH.003.004.028,Gimeba town,ETH.003.004
+woreda,ETH.003.004.029,Harbu town,ETH.003.004
+woreda,ETH.003.004.030,Wegedi town,ETH.003.004
+woreda,ETH.003.004.031,Mekane Selam town,ETH.003.004
+woreda,ETH.003.004.032,Hike town,ETH.003.004
+woreda,ETH.003.005.001,Mida Woremo,ETH.003.005
+woreda,ETH.003.005.002,Merhabete,ETH.003.005
+woreda,ETH.003.005.003,Ensaro,ETH.003.005
+woreda,ETH.003.005.004,Moretna Jiru,ETH.003.005
+woreda,ETH.003.005.005,Menze Gera Midir,ETH.003.005
+woreda,ETH.003.005.006,Gishe Rabel,ETH.003.005
+woreda,ETH.003.005.007,Antsokiya,ETH.003.005
+woreda,ETH.003.005.008,Eferatana Gidem,ETH.003.005
+woreda,ETH.003.005.009,Menze Mama Midir,ETH.003.005
+woreda,ETH.003.005.010,Tarema Ber,ETH.003.005
+woreda,ETH.003.005.011,Mojan Wedera,ETH.003.005
+woreda,ETH.003.005.012,Kewet,ETH.003.005
+woreda,ETH.003.005.013,Angolelana Tera,ETH.003.005
+woreda,ETH.003.005.014,Assagirt,ETH.003.005
+woreda,ETH.003.005.015,Ankober,ETH.003.005
+woreda,ETH.003.005.016,Hagere Mariam,ETH.003.005
+woreda,ETH.003.005.017,Berehet,ETH.003.005
+woreda,ETH.003.005.018,Minjar Shenkora,ETH.003.005
+woreda,ETH.003.005.019,Basona Worena,ETH.003.005
+woreda,ETH.003.005.020,Debre Berhan town,ETH.003.005
+woreda,ETH.003.005.021,Menze Keya Gabriel,ETH.003.005
+woreda,ETH.003.005.022,Menze Lalo Midir,ETH.003.005
+woreda,ETH.003.005.023,Siya Debirna Wayu,ETH.003.005
+woreda,ETH.003.005.024,Tulefa town,ETH.003.005
+woreda,ETH.003.005.025,Arerti town,ETH.003.005
+woreda,ETH.003.005.026,Molale town,ETH.003.005
+woreda,ETH.003.005.027,Debre Sina town,ETH.003.005
+woreda,ETH.003.005.028,Enewari town,ETH.003.005
+woreda,ETH.003.005.029,Shoa Robit,ETH.003.005
+woreda,ETH.003.005.030,Mehal Meda town,ETH.003.005
+woreda,ETH.003.005.031,Ataye town,ETH.003.005
+woreda,ETH.003.005.032,Aleme Ketma town,ETH.003.005
+woreda,ETH.003.006.001,Bibugn,ETH.003.006
+woreda,ETH.003.006.002,Hulet Ej Enese,ETH.003.006
+woreda,ETH.003.006.003,Goncha Siso Enebse,ETH.003.006
+woreda,ETH.003.006.004,Enebse Sarmder,ETH.003.006
+woreda,ETH.003.006.005,Enarj Enawga,ETH.003.006
+woreda,ETH.003.006.006,Enemay,ETH.003.006
+woreda,ETH.003.006.007,Debay Telatgen,ETH.003.006
+woreda,ETH.003.006.008,Debre Elias,ETH.003.006
+woreda,ETH.003.006.009,Michakel,ETH.003.006
+woreda,ETH.003.006.010,Guzamn,ETH.003.006
+woreda,ETH.003.006.011,Baso Liben,ETH.003.006
+woreda,ETH.003.006.012,Awabel,ETH.003.006
+woreda,ETH.003.006.013,Dejen,ETH.003.006
+woreda,ETH.003.006.014,Shebel Bernta,ETH.003.006
+woreda,ETH.003.006.015,Debre Markos town,ETH.003.006
+woreda,ETH.003.006.016,Senan,ETH.003.006
+woreda,ETH.003.006.017,Aneded,ETH.003.006
+woreda,ETH.003.006.018,Amanuel town,ETH.003.006
+woreda,ETH.003.006.019,Sedae,ETH.003.006
+woreda,ETH.003.006.020,Gundwoin town,ETH.003.006
+woreda,ETH.003.006.021,Debrework town,ETH.003.006
+woreda,ETH.003.006.022,Lumame town,ETH.003.006
+woreda,ETH.003.006.023,Merto Lemariyam town,ETH.003.006
+woreda,ETH.003.006.024,Mota town,ETH.003.006
+woreda,ETH.003.006.025,Dejen town,ETH.003.006
+woreda,ETH.003.006.026,Bechena town,ETH.003.006
+woreda,ETH.003.007.001,Sekela,ETH.003.007
+woreda,ETH.003.007.002,Quarit,ETH.003.007
+woreda,ETH.003.007.003,Dega Damot,ETH.003.007
+woreda,ETH.003.007.004,Dembecha,ETH.003.007
+woreda,ETH.003.007.005,Jabi Tehnan,ETH.003.007
+woreda,ETH.003.007.006,Bure (AM),ETH.003.007
+woreda,ETH.003.007.007,Wemberma,ETH.003.007
+woreda,ETH.003.007.008,Finote Selam town,ETH.003.007
+woreda,ETH.003.007.009,Shendi town,ETH.003.007
+woreda,ETH.003.007.010,Denbecha town,ETH.003.007
+woreda,ETH.003.007.011,Jiga town,ETH.003.007
+woreda,ETH.003.007.012,Bure town,ETH.003.007
+woreda,ETH.003.008.001,Zequala,ETH.003.008
+woreda,ETH.003.008.002,Sekota,ETH.003.008
+woreda,ETH.003.008.003,Dehana,ETH.003.008
+woreda,ETH.003.008.004,Gaz Gibla,ETH.003.008
+woreda,ETH.003.008.005,Abergele (AM),ETH.003.008
+woreda,ETH.003.008.006,Sahila,ETH.003.008
+woreda,ETH.003.008.007,Sekota town,ETH.003.008
+woreda,ETH.003.008.008,Tsagbeji,ETH.003.008
+woreda,ETH.003.008.009,Amde Work town,ETH.003.008
+woreda,ETH.003.009.001,Dangila,ETH.003.009
+woreda,ETH.003.009.002,Banja,ETH.003.009
+woreda,ETH.003.009.003,Ankasha,ETH.003.009
+woreda,ETH.003.009.004,Guangua,ETH.003.009
+woreda,ETH.003.009.005,Fagta Lakoma,ETH.003.009
+woreda,ETH.003.009.006,Jawi,ETH.003.009
+woreda,ETH.003.009.007,Guagusa Shikudad,ETH.003.009
+woreda,ETH.003.009.008,Ayehu Guwagusa,ETH.003.009
+woreda,ETH.003.009.009,Agew Gimija Bet town,ETH.003.009
+woreda,ETH.003.009.010,Adiss Kidame town,ETH.003.009
+woreda,ETH.003.009.011,Tilili town,ETH.003.009
+woreda,ETH.003.009.012,Fendika town,ETH.003.009
+woreda,ETH.003.009.013,Injibara town,ETH.003.009
+woreda,ETH.003.009.014,Zigem town,ETH.003.009
+woreda,ETH.003.009.015,Dangila town,ETH.003.009
+woreda,ETH.003.009.016,Chagni town,ETH.003.009
+woreda,ETH.003.010.001,Dewa Cheffa,ETH.003.010
+woreda,ETH.003.010.002,Bati,ETH.003.010
+woreda,ETH.003.010.003,Jilye Tumuga,ETH.003.010
+woreda,ETH.003.010.004,Artuma Fursi,ETH.003.010
+woreda,ETH.003.010.005,Dewa Harewa,ETH.003.010
+woreda,ETH.003.010.006,Kemisie town,ETH.003.010
+woreda,ETH.003.010.007,Chef Robit town,ETH.003.010
+woreda,ETH.003.010.008,Senbete town,ETH.003.010
+woreda,ETH.003.010.009,Bati town,ETH.003.010
+woreda,ETH.003.011.001,Amba Giorgis town,ETH.003.011
+woreda,ETH.003.011.002,Shawra town,ETH.003.011
+woreda,ETH.003.011.003,Kolla Debba town,ETH.003.011
+woreda,ETH.003.011.004,Chilga 1,ETH.003.011
+woreda,ETH.003.011.005,Tegede,ETH.003.011
+woreda,ETH.003.011.006,Lay Armacho,ETH.003.011
+woreda,ETH.003.011.007,Wegera,ETH.003.011
+woreda,ETH.003.011.008,Gonder Zuria,ETH.003.011
+woreda,ETH.003.011.009,East Dembia,ETH.003.011
+woreda,ETH.003.011.010,Chilga 2,ETH.003.011
+woreda,ETH.003.011.011,Alefa,ETH.003.011
+woreda,ETH.003.011.012,West Belesa,ETH.003.011
+woreda,ETH.003.011.013,East Belesa,ETH.003.011
+woreda,ETH.003.011.014,Gondar town,ETH.003.011
+woreda,ETH.003.011.015,Masero Denb /Central Armacho,ETH.003.011
+woreda,ETH.003.011.016,Tach Armacho,ETH.003.011
+woreda,ETH.003.011.017,Takusa,ETH.003.011
+woreda,ETH.003.011.018,Kinfaz Begela,ETH.003.011
+woreda,ETH.003.011.019,West Dembiya,ETH.003.011
+woreda,ETH.003.011.020,Aykel town,ETH.003.011
+woreda,ETH.003.012.001,Adagn Ager Chaqo,ETH.003.012
+woreda,ETH.003.012.002,Mirab Armacho,ETH.003.012
+woreda,ETH.003.012.003,Metema,ETH.003.012
+woreda,ETH.003.012.004,Quara,ETH.003.012
+woreda,ETH.003.012.005,Midre Genet,ETH.003.012
+woreda,ETH.003.012.006,Metema Yohanes town,ETH.003.012
+woreda,ETH.003.012.007,Gendawuha town,ETH.003.012
+woreda,ETH.003.013.001,Semen Achefer,ETH.003.013
+woreda,ETH.003.013.002,Merawi town,ETH.003.013
+woreda,ETH.003.013.003,Yilmana Densa,ETH.003.013
+woreda,ETH.003.013.004,Mecha,ETH.003.013
+woreda,ETH.003.013.005,Debub Achefer,ETH.003.013
+woreda,ETH.003.013.006,Debub Mecha,ETH.003.013
+woreda,ETH.003.013.007,Gonje,ETH.003.013
+woreda,ETH.003.013.008,Dure Bete,ETH.003.013
+woreda,ETH.003.013.009,Adete town,ETH.003.013
+woreda,ETH.003.013.010,Bahir Dar Zuria,ETH.003.013
+woreda,ETH.003.014.001,Bahir Dar town,ETH.003.014
+woreda,ETH.003.014.002,Zege town,ETH.003.014
+woreda,ETH.003.014.003,Deq,ETH.003.014
+woreda,ETH.003.014.004,Meshenti town,ETH.003.014
+woreda,ETH.003.014.005,Tis Abay town,ETH.003.014
+woreda,ETH.004.001.001,Mana Sibu,ETH.004.001
+woreda,ETH.004.001.002,Nejo,ETH.004.001
+woreda,ETH.004.001.003,Gimbi,ETH.004.001
+woreda,ETH.004.001.004,Lalo Asabi,ETH.004.001
+woreda,ETH.004.001.005,Kiltu Kara,ETH.004.001
+woreda,ETH.004.001.006,Boji Dirmeji,ETH.004.001
+woreda,ETH.004.001.007,Ayira,ETH.004.001
+woreda,ETH.004.001.008,Jarso (West Wellega),ETH.004.001
+woreda,ETH.004.001.009,Gudetu Kondole,ETH.004.001
+woreda,ETH.004.001.010,Boji Chekorsa,ETH.004.001
+woreda,ETH.004.001.011,Babo,ETH.004.001
+woreda,ETH.004.001.012,Yubdo,ETH.004.001
+woreda,ETH.004.001.013,Gaji,ETH.004.001
+woreda,ETH.004.001.014,Haru,ETH.004.001
+woreda,ETH.004.001.015,Nole Kaba,ETH.004.001
+woreda,ETH.004.001.016,Begi,ETH.004.001
+woreda,ETH.004.001.017,Homa,ETH.004.001
+woreda,ETH.004.001.018,Sayo Nole,ETH.004.001
+woreda,ETH.004.001.019,Guliso,ETH.004.001
+woreda,ETH.004.001.020,Gimbi town,ETH.004.001
+woreda,ETH.004.001.021,Leta Sibu,ETH.004.001
+woreda,ETH.004.001.022,Mendi town,ETH.004.001
+woreda,ETH.004.001.023,Nejo town,ETH.004.001
+woreda,ETH.004.002.001,Limu (OR),ETH.004.002
+woreda,ETH.004.002.002,Ibantu,ETH.004.002
+woreda,ETH.004.002.003,Gida Ayana,ETH.004.002
+woreda,ETH.004.002.004,Haro Limu,ETH.004.002
+woreda,ETH.004.002.005,Boneya Boshe,ETH.004.002
+woreda,ETH.004.002.006,Wayu Tuka,ETH.004.002
+woreda,ETH.004.002.007,Bila Seyo,ETH.004.002
+woreda,ETH.004.002.008,Gobu Seyo,ETH.004.002
+woreda,ETH.004.002.009,Sibu Sire,ETH.004.002
+woreda,ETH.004.002.010,Diga,ETH.004.002
+woreda,ETH.004.002.011,Sasiga,ETH.004.002
+woreda,ETH.004.002.012,Leka Dulecha,ETH.004.002
+woreda,ETH.004.002.013,Guto Gida,ETH.004.002
+woreda,ETH.004.002.014,Jimma Arjo,ETH.004.002
+woreda,ETH.004.002.015,Nunu Kumba,ETH.004.002
+woreda,ETH.004.002.016,Wama Hagalo,ETH.004.002
+woreda,ETH.004.002.017,Kiremu,ETH.004.002
+woreda,ETH.004.002.018,Nekemte town,ETH.004.002
+woreda,ETH.004.003.001,Darimu,ETH.004.003
+woreda,ETH.004.003.002,Alge Sachi,ETH.004.003
+woreda,ETH.004.003.003,Yayu,ETH.004.003
+woreda,ETH.004.003.004,Metu Zuria,ETH.004.003
+woreda,ETH.004.003.005,Ale,ETH.004.003
+woreda,ETH.004.003.006,Bure (OR),ETH.004.003
+woreda,ETH.004.003.007,Sale Nono,ETH.004.003
+woreda,ETH.004.003.008,Becho (Ilu Aba Bora),ETH.004.003
+woreda,ETH.004.003.009,Bilo Nopha,ETH.004.003
+woreda,ETH.004.003.010,Hurumu,ETH.004.003
+woreda,ETH.004.003.011,Didu,ETH.004.003
+woreda,ETH.004.003.012,Halu /Huka,ETH.004.003
+woreda,ETH.004.003.013,Metu town,ETH.004.003
+woreda,ETH.004.003.014,Dorani,ETH.004.003
+woreda,ETH.004.004.001,Limu Seka,ETH.004.004
+woreda,ETH.004.004.002,Limu Kosa,ETH.004.004
+woreda,ETH.004.004.003,Sekoru,ETH.004.004
+woreda,ETH.004.004.004,Tiro Afeta,ETH.004.004
+woreda,ETH.004.004.005,Kersa (Jimma),ETH.004.004
+woreda,ETH.004.004.006,Mena (Jimma),ETH.004.004
+woreda,ETH.004.004.007,Goma,ETH.004.004
+woreda,ETH.004.004.008,Gera,ETH.004.004
+woreda,ETH.004.004.009,Seka Chekorsa,ETH.004.004
+woreda,ETH.004.004.010,Dedo,ETH.004.004
+woreda,ETH.004.004.011,Omo Nada,ETH.004.004
+woreda,ETH.004.004.012,Sigmo,ETH.004.004
+woreda,ETH.004.004.013,Setema,ETH.004.004
+woreda,ETH.004.004.014,Shebe Sambo,ETH.004.004
+woreda,ETH.004.004.015,Chora (Jimma),ETH.004.004
+woreda,ETH.004.004.016,Gumay,ETH.004.004
+woreda,ETH.004.004.017,Agaro town,ETH.004.004
+woreda,ETH.004.004.018,Jimma town,ETH.004.004
+woreda,ETH.004.004.019,Mancho,ETH.004.004
+woreda,ETH.004.004.020,Omo Beyam,ETH.004.004
+woreda,ETH.004.004.021,Botor Tolay,ETH.004.004
+woreda,ETH.004.004.022,Nono Benja,ETH.004.004
+woreda,ETH.004.005.001,Illu Galan,ETH.004.005
+woreda,ETH.004.005.002,Ginde Beret,ETH.004.005
+woreda,ETH.004.005.003,Jeldu,ETH.004.005
+woreda,ETH.004.005.004,Ambo Zuria,ETH.004.005
+woreda,ETH.004.005.005,Mida Kegn,ETH.004.005
+woreda,ETH.004.005.006,Cheliya,ETH.004.005
+woreda,ETH.004.005.007,Bako Tibe,ETH.004.005
+woreda,ETH.004.005.008,Dano,ETH.004.005
+woreda,ETH.004.005.009,Nono,ETH.004.005
+woreda,ETH.004.005.010,Tikur Enchini,ETH.004.005
+woreda,ETH.004.005.011,Dendi,ETH.004.005
+woreda,ETH.004.005.012,Ejere /Addis Alem,ETH.004.005
+woreda,ETH.004.005.013,Holeta town,ETH.004.005
+woreda,ETH.004.005.014,Adda Berga,ETH.004.005
+woreda,ETH.004.005.015,Meta Robi,ETH.004.005
+woreda,ETH.004.005.016,Ambo town,ETH.004.005
+woreda,ETH.004.005.017,Abuna Ginde Beret,ETH.004.005
+woreda,ETH.004.005.018,Toke Kutaye,ETH.004.005
+woreda,ETH.004.005.019,Jibat,ETH.004.005
+woreda,ETH.004.005.020,Ifata,ETH.004.005
+woreda,ETH.004.005.021,Welmera,ETH.004.005
+woreda,ETH.004.005.022,Ejersa Lafo,ETH.004.005
+woreda,ETH.004.005.023,Cobi,ETH.004.005
+woreda,ETH.004.005.024,Meta Walkite,ETH.004.005
+woreda,ETH.004.005.025,Liban Jawi,ETH.004.005
+woreda,ETH.004.006.001,Wara Jarso,ETH.004.006
+woreda,ETH.004.006.002,Dera (OR),ETH.004.006
+woreda,ETH.004.006.003,Hidabu Abote,ETH.004.006
+woreda,ETH.004.006.004,Kuyu,ETH.004.006
+woreda,ETH.004.006.005,Degem,ETH.004.006
+woreda,ETH.004.006.006,Gerar Jarso,ETH.004.006
+woreda,ETH.004.006.007,Debre Libanos,ETH.004.006
+woreda,ETH.004.006.008,Wuchale,ETH.004.006
+woreda,ETH.004.006.009,Abichugna Gne'a,ETH.004.006
+woreda,ETH.004.006.010,Kimbibit,ETH.004.006
+woreda,ETH.004.006.011,Sheno town,ETH.004.006
+woreda,ETH.004.006.012,Fiche town,ETH.004.006
+woreda,ETH.004.006.013,Yaya Gulele,ETH.004.006
+woreda,ETH.004.006.014,Jida,ETH.004.006
+woreda,ETH.004.006.015,Garba Guracha,ETH.004.006
+woreda,ETH.004.006.016,Aleltu,ETH.004.006
+woreda,ETH.004.006.017,Bereh,ETH.004.006
+woreda,ETH.004.006.018,Sululta (OR),ETH.004.006
+woreda,ETH.004.006.019,Chancho town,ETH.004.006
+woreda,ETH.004.006.020,Mulo,ETH.004.006
+woreda,ETH.004.006.021,Sendafa town,ETH.004.006
+woreda,ETH.004.007.001,Fentale,ETH.004.007
+woreda,ETH.004.007.002,Boset,ETH.004.007
+woreda,ETH.004.007.003,Adama,ETH.004.007
+woreda,ETH.004.007.004,Lome (OR),ETH.004.007
+woreda,ETH.004.007.005,Gimbichu,ETH.004.007
+woreda,ETH.004.007.006,Ada'a,ETH.004.007
+woreda,ETH.004.007.007,Dugda,ETH.004.007
+woreda,ETH.004.007.008,Adama Tulu Jido Kombolcha,ETH.004.007
+woreda,ETH.004.007.009,Bishoftu town,ETH.004.007
+woreda,ETH.004.007.010,Bora (OR),ETH.004.007
+woreda,ETH.004.007.011,Liben Chukala,ETH.004.007
+woreda,ETH.004.007.012,Akaki,ETH.004.007
+woreda,ETH.004.007.013,Adama town,ETH.004.007
+woreda,ETH.004.007.014,Mojo town,ETH.004.007
+woreda,ETH.004.007.015,Batu town,ETH.004.007
+woreda,ETH.004.007.016,Metehara town,ETH.004.007
+woreda,ETH.004.008.001,Merti,ETH.004.008
+woreda,ETH.004.008.002,Aseko,ETH.004.008
+woreda,ETH.004.008.003,Golocha,ETH.004.008
+woreda,ETH.004.008.004,Jeju,ETH.004.008
+woreda,ETH.004.008.005,Dodota,ETH.004.008
+woreda,ETH.004.008.006,Ziway Dugda,ETH.004.008
+woreda,ETH.004.008.007,Hitosa,ETH.004.008
+woreda,ETH.004.008.008,Sude,ETH.004.008
+woreda,ETH.004.008.009,Chole,ETH.004.008
+woreda,ETH.004.008.010,Amigna,ETH.004.008
+woreda,ETH.004.008.011,Seru,ETH.004.008
+woreda,ETH.004.008.012,Robe,ETH.004.008
+woreda,ETH.004.008.013,Tena,ETH.004.008
+woreda,ETH.004.008.014,Shirka,ETH.004.008
+woreda,ETH.004.008.015,Degeluna Tijo,ETH.004.008
+woreda,ETH.004.008.016,Tiyo,ETH.004.008
+woreda,ETH.004.008.017,Munessa,ETH.004.008
+woreda,ETH.004.008.018,Limu Bilbilo,ETH.004.008
+woreda,ETH.004.008.019,Guna,ETH.004.008
+woreda,ETH.004.008.020,Sire,ETH.004.008
+woreda,ETH.004.008.021,Lude Hitosa,ETH.004.008
+woreda,ETH.004.008.022,Diksis,ETH.004.008
+woreda,ETH.004.008.023,Bele Gesgar,ETH.004.008
+woreda,ETH.004.008.024,Inkolo Wabe,ETH.004.008
+woreda,ETH.004.008.025,Asela town,ETH.004.008
+woreda,ETH.004.008.026,Shanan Kolu,ETH.004.008
+woreda,ETH.004.008.027,Bokoji town,ETH.004.008
+woreda,ETH.004.008.028,Dera town,ETH.004.008
+woreda,ETH.004.009.001,Mieso,ETH.004.009
+woreda,ETH.004.009.002,Doba,ETH.004.009
+woreda,ETH.004.009.003,Tulo (OR),ETH.004.009
+woreda,ETH.004.009.004,Mesela /Shen Duggoo,ETH.004.009
+woreda,ETH.004.009.005,Chiro town,ETH.004.009
+woreda,ETH.004.009.006,Anchar,ETH.004.009
+woreda,ETH.004.009.007,Goba Koricha,ETH.004.009
+woreda,ETH.004.009.008,Habro,ETH.004.009
+woreda,ETH.004.009.009,Daro Lebu,ETH.004.009
+woreda,ETH.004.009.010,Boke,ETH.004.009
+woreda,ETH.004.009.011,Kuni /Oda Bultum,ETH.004.009
+woreda,ETH.004.009.012,Gemechis,ETH.004.009
+woreda,ETH.004.009.013,Chiro Zuria,ETH.004.009
+woreda,ETH.004.009.014,Bedesa town,ETH.004.009
+woreda,ETH.004.009.015,Hawi Gudina,ETH.004.009
+woreda,ETH.004.009.016,Gumbi Bordede,ETH.004.009
+woreda,ETH.004.009.017,Burqua Dhintu,ETH.004.009
+woreda,ETH.004.010.001,Babile town,ETH.004.010
+woreda,ETH.004.010.002,Kombolcha,ETH.004.010
+woreda,ETH.004.010.003,Jarso (East Hararge),ETH.004.010
+woreda,ETH.004.010.004,Gursum (OR),ETH.004.010
+woreda,ETH.004.010.005,Babile (OR),ETH.004.010
+woreda,ETH.004.010.006,Fedis,ETH.004.010
+woreda,ETH.004.010.007,Haro Maya,ETH.004.010
+woreda,ETH.004.010.008,Kurfa Chele,ETH.004.010
+woreda,ETH.004.010.009,Kersa (East Hararge),ETH.004.010
+woreda,ETH.004.010.010,Meta,ETH.004.010
+woreda,ETH.004.010.011,Goro Gutu,ETH.004.010
+woreda,ETH.004.010.012,Deder,ETH.004.010
+woreda,ETH.004.010.013,Melka Balo,ETH.004.010
+woreda,ETH.004.010.014,Bedeno,ETH.004.010
+woreda,ETH.004.010.015,Midhaga Tola,ETH.004.010
+woreda,ETH.004.010.016,Chinaksen,ETH.004.010
+woreda,ETH.004.010.017,Girawa,ETH.004.010
+woreda,ETH.004.010.018,Golo Oda,ETH.004.010
+woreda,ETH.004.010.019,Meyu Muleke,ETH.004.010
+woreda,ETH.004.010.020,Maya town,ETH.004.010
+woreda,ETH.004.010.021,Mekanisa Oromo,ETH.004.010
+woreda,ETH.004.010.022,Goro Muti,ETH.004.010
+woreda,ETH.004.010.023,Deder town,ETH.004.010
+woreda,ETH.004.010.024,Kumbi,ETH.004.010
+woreda,ETH.004.011.001,Agarfa,ETH.004.011
+woreda,ETH.004.011.002,Gasera,ETH.004.011
+woreda,ETH.004.011.003,Sinana,ETH.004.011
+woreda,ETH.004.011.004,Goba (OR),ETH.004.011
+woreda,ETH.004.011.005,Harena Buluk,ETH.004.011
+woreda,ETH.004.011.006,Mena (Bale),ETH.004.011
+woreda,ETH.004.011.007,Berbere,ETH.004.011
+woreda,ETH.004.011.008,Gura Damole,ETH.004.011
+woreda,ETH.004.011.009,Goro (Bale),ETH.004.011
+woreda,ETH.004.011.010,Robe town,ETH.004.011
+woreda,ETH.004.011.011,Goba town,ETH.004.011
+woreda,ETH.004.011.012,Dinsho,ETH.004.011
+woreda,ETH.004.012.001,Yabelo,ETH.004.012
+woreda,ETH.004.012.002,Moyale (OR),ETH.004.012
+woreda,ETH.004.012.003,Dire,ETH.004.012
+woreda,ETH.004.012.004,Teltale,ETH.004.012
+woreda,ETH.004.012.005,Miyo,ETH.004.012
+woreda,ETH.004.012.006,Dilo,ETH.004.012
+woreda,ETH.004.012.007,Gomole,ETH.004.012
+woreda,ETH.004.012.008,Guchi,ETH.004.012
+woreda,ETH.004.012.009,Dubluk,ETH.004.012
+woreda,ETH.004.012.010,Elwaya,ETH.004.012
+woreda,ETH.004.012.011,Yabelo town,ETH.004.012
+woreda,ETH.004.013.001,Ameya,ETH.004.013
+woreda,ETH.004.013.002,Wenchi,ETH.004.013
+woreda,ETH.004.013.003,Waliso,ETH.004.013
+woreda,ETH.004.013.004,Dawo,ETH.004.013
+woreda,ETH.004.013.005,Ilu,ETH.004.013
+woreda,ETH.004.013.006,Sebeta Hawas,ETH.004.013
+woreda,ETH.004.013.007,Kersana Malima,ETH.004.013
+woreda,ETH.004.013.008,Tole,ETH.004.013
+woreda,ETH.004.013.009,Becho (SW Shewa),ETH.004.013
+woreda,ETH.004.013.010,Seden Sodo,ETH.004.013
+woreda,ETH.004.013.011,Woliso town,ETH.004.013
+woreda,ETH.004.013.012,Goro (SW Shewa),ETH.004.013
+woreda,ETH.004.013.013,Sodo Daci,ETH.004.013
+woreda,ETH.004.014.001,Uraga,ETH.004.014
+woreda,ETH.004.014.002,Bore,ETH.004.014
+woreda,ETH.004.014.003,Adola,ETH.004.014
+woreda,ETH.004.014.004,Wadera,ETH.004.014
+woreda,ETH.004.014.005,Odo Shakiso,ETH.004.014
+woreda,ETH.004.014.006,Dama,ETH.004.014
+woreda,ETH.004.014.007,Arda Jila,ETH.004.014
+woreda,ETH.004.014.008,Girja /Harenfema,ETH.004.014
+woreda,ETH.004.014.009,Ana Sora,ETH.004.014
+woreda,ETH.004.014.010,Saba Boru,ETH.004.014
+woreda,ETH.004.014.011,Aga Wayu,ETH.004.014
+woreda,ETH.004.014.012,Haro Walabu,ETH.004.014
+woreda,ETH.004.014.013,Adola town,ETH.004.014
+woreda,ETH.004.014.014,Shakiso town,ETH.004.014
+woreda,ETH.004.015.001,Bule Hora,ETH.004.015
+woreda,ETH.004.015.002,Kercha,ETH.004.015
+woreda,ETH.004.015.003,Kercha town,ETH.004.015
+woreda,ETH.004.015.004,Hambela Wamena,ETH.004.015
+woreda,ETH.004.015.005,Abaya,ETH.004.015
+woreda,ETH.004.015.006,Dugda Dawa,ETH.004.015
+woreda,ETH.004.015.007,Gelana (West Guji),ETH.004.015
+woreda,ETH.004.015.008,Melka Soda,ETH.004.015
+woreda,ETH.004.015.009,Bule Hora town,ETH.004.015
+woreda,ETH.004.015.010,Suro Berguda,ETH.004.015
+woreda,ETH.004.015.011,Birbirsa Kojowa,ETH.004.015
+woreda,ETH.004.016.001,Chora (Buno Bedele),ETH.004.016
+woreda,ETH.004.016.002,Dega,ETH.004.016
+woreda,ETH.004.016.003,Dabo Hana,ETH.004.016
+woreda,ETH.004.016.004,Gechi,ETH.004.016
+woreda,ETH.004.016.005,Borecha,ETH.004.016
+woreda,ETH.004.016.006,Dedesa,ETH.004.016
+woreda,ETH.004.016.007,Meko,ETH.004.016
+woreda,ETH.004.016.008,Bedele town,ETH.004.016
+woreda,ETH.004.016.009,Bedele Zuria,ETH.004.016
+woreda,ETH.004.016.010,Chwaka,ETH.004.016
+woreda,ETH.004.017.001,Dodola town,ETH.004.017
+woreda,ETH.004.017.002,Siraro,ETH.004.017
+woreda,ETH.004.017.003,Shala,ETH.004.017
+woreda,ETH.004.017.004,Arsi Negele,ETH.004.017
+woreda,ETH.004.017.005,Kofele,ETH.004.017
+woreda,ETH.004.017.006,Kore,ETH.004.017
+woreda,ETH.004.017.007,Gedeb Asasa,ETH.004.017
+woreda,ETH.004.017.008,Dodola,ETH.004.017
+woreda,ETH.004.017.009,Kokosa,ETH.004.017
+woreda,ETH.004.017.010,Nenesebo,ETH.004.017
+woreda,ETH.004.017.011,Adaba,ETH.004.017
+woreda,ETH.004.017.012,Shashemene town,ETH.004.017
+woreda,ETH.004.017.013,Shashemene,ETH.004.017
+woreda,ETH.004.017.014,Kofele town,ETH.004.017
+woreda,ETH.004.017.015,Heban Arsi,ETH.004.017
+woreda,ETH.004.017.016,Wondo,ETH.004.017
+woreda,ETH.004.017.017,Arsi Negele town,ETH.004.017
+woreda,ETH.004.018.001,Hawa Galan,ETH.004.018
+woreda,ETH.004.018.002,Yama Logi Welel,ETH.004.018
+woreda,ETH.004.018.003,Dale Wabera,ETH.004.018
+woreda,ETH.004.018.004,Gawo Kebe,ETH.004.018
+woreda,ETH.004.018.005,Sayo,ETH.004.018
+woreda,ETH.004.018.006,Denbi Dollo town,ETH.004.018
+woreda,ETH.004.018.007,Anfilo,ETH.004.018
+woreda,ETH.004.018.008,Dale Sadi,ETH.004.018
+woreda,ETH.004.018.009,Gidami,ETH.004.018
+woreda,ETH.004.018.010,Jimma Horo,ETH.004.018
+woreda,ETH.004.018.011,Lalo Kile,ETH.004.018
+woreda,ETH.004.018.012,Sedi Chenka,ETH.004.018
+woreda,ETH.004.019.001,Horo,ETH.004.019
+woreda,ETH.004.019.002,Shambu town,ETH.004.019
+woreda,ETH.004.019.003,Guduru,ETH.004.019
+woreda,ETH.004.019.004,Ababo,ETH.004.019
+woreda,ETH.004.019.005,Abay Chomen,ETH.004.019
+woreda,ETH.004.019.006,Jimma Genete,ETH.004.019
+woreda,ETH.004.019.007,Jimma Rare,ETH.004.019
+woreda,ETH.004.019.008,Jarte Jardega,ETH.004.019
+woreda,ETH.004.019.009,Amuru,ETH.004.019
+woreda,ETH.004.019.010,Abe Dongoro,ETH.004.019
+woreda,ETH.004.019.011,Choman Guduru,ETH.004.019
+woreda,ETH.004.019.012,Horo Buluk,ETH.004.019
+woreda,ETH.004.019.013,Sulula Finca'a,ETH.004.019
+woreda,ETH.004.020.001,Burayu,ETH.004.020
+woreda,ETH.004.020.002,Eka Tafo,ETH.004.020
+woreda,ETH.004.020.003,Furi,ETH.004.020
+woreda,ETH.004.020.004,Galan,ETH.004.020
+woreda,ETH.004.020.005,Galan Gudo,ETH.004.020
+woreda,ETH.004.020.006,Gefersa Guje,ETH.004.020
+woreda,ETH.004.020.007,Koye,ETH.004.020
+woreda,ETH.004.020.008,Kura Jida,ETH.004.020
+woreda,ETH.004.020.009,Mana Abichu,ETH.004.020
+woreda,ETH.004.020.010,Melka Nonno,ETH.004.020
+woreda,ETH.004.020.011,Sebeta,ETH.004.020
+woreda,ETH.004.020.012,Sululta,ETH.004.020
+woreda,ETH.004.021.001,Gololcha Bale,ETH.004.021
+woreda,ETH.004.021.002,Lege Hida,ETH.004.021
+woreda,ETH.004.021.003,Ginir,ETH.004.021
+woreda,ETH.004.021.004,Rayitu,ETH.004.021
+woreda,ETH.004.021.005,Seweyna,ETH.004.021
+woreda,ETH.004.021.006,Dawe Ketchen,ETH.004.021
+woreda,ETH.004.021.007,Ginir town,ETH.004.021
+woreda,ETH.004.022.001,Negele town,ETH.004.022
+woreda,ETH.004.022.002,Liben,ETH.004.022
+woreda,ETH.004.022.003,Meda Welabu,ETH.004.022
+woreda,ETH.004.022.004,West Welabu,ETH.004.022
+woreda,ETH.004.022.005,Gora Dola,ETH.004.022
+woreda,ETH.004.022.006,Gumi Idalo,ETH.004.022
+woreda,ETH.004.022.007,Arero,ETH.004.022
+woreda,ETH.004.022.008,Wachile,ETH.004.022
+woreda,ETH.004.022.009,Dhas,ETH.004.022
+woreda,ETH.005.001.001,Ayisha,ETH.005.001
+woreda,ETH.005.001.002,Dembel,ETH.005.001
+woreda,ETH.005.001.003,Shinile,ETH.005.001
+woreda,ETH.005.001.004,Erer (SM),ETH.005.001
+woreda,ETH.005.001.005,Afdem,ETH.005.001
+woreda,ETH.005.001.006,Hadhagala,ETH.005.001
+woreda,ETH.005.001.007,Miesso,ETH.005.001
+woreda,ETH.005.001.008,Daymeed,ETH.005.001
+woreda,ETH.005.001.009,Dhunyar,ETH.005.001
+woreda,ETH.005.001.010,Gota-Biki,ETH.005.001
+woreda,ETH.005.001.011,Gablalu,ETH.005.001
+woreda,ETH.005.002.001,Gursum (SM),ETH.005.002
+woreda,ETH.005.002.002,Babile (SM),ETH.005.002
+woreda,ETH.005.002.003,Shabeeley,ETH.005.002
+woreda,ETH.005.002.004,Aw-Bare,ETH.005.002
+woreda,ETH.005.002.005,Kebribeyah,ETH.005.002
+woreda,ETH.005.002.006,Harshin,ETH.005.002
+woreda,ETH.005.002.007,Tuliguled,ETH.005.002
+woreda,ETH.005.002.008,Goljano,ETH.005.002
+woreda,ETH.005.002.009,Jigjiga town,ETH.005.002
+woreda,ETH.005.002.010,Wajale town,ETH.005.002
+woreda,ETH.005.002.011,Kebribayah town,ETH.005.002
+woreda,ETH.005.002.012,Koran /Mulla,ETH.005.002
+woreda,ETH.005.002.013,Haroreys,ETH.005.002
+woreda,ETH.005.002.014,Harawo,ETH.005.002
+woreda,ETH.005.003.001,Degehamedo,ETH.005.003
+woreda,ETH.005.003.002,Degehabur,ETH.005.003
+woreda,ETH.005.003.003,Aware,ETH.005.003
+woreda,ETH.005.003.004,Gashamo,ETH.005.003
+woreda,ETH.005.003.005,Gunagado,ETH.005.003
+woreda,ETH.005.003.006,Bilcil-Bur,ETH.005.003
+woreda,ETH.005.003.007,Degahabur town,ETH.005.003
+woreda,ETH.005.003.008,Yocale,ETH.005.003
+woreda,ETH.005.003.009,Daror,ETH.005.003
+woreda,ETH.005.003.010,Burqod,ETH.005.003
+woreda,ETH.005.003.011,Ararso,ETH.005.003
+woreda,ETH.005.003.012,Dig,ETH.005.003
+woreda,ETH.005.004.001,Fik,ETH.005.004
+woreda,ETH.005.004.002,Salahad,ETH.005.004
+woreda,ETH.005.004.003,Hamero,ETH.005.004
+woreda,ETH.005.004.004,Lagahida,ETH.005.004
+woreda,ETH.005.004.005,Meyumuluka,ETH.005.004
+woreda,ETH.005.004.006,Qubi,ETH.005.004
+woreda,ETH.005.004.007,Yahob,ETH.005.004
+woreda,ETH.005.004.008,Wangey,ETH.005.004
+woreda,ETH.005.005.001,Shaygosh,ETH.005.005
+woreda,ETH.005.005.002,Kebridehar,ETH.005.005
+woreda,ETH.005.005.003,Shilabo,ETH.005.005
+woreda,ETH.005.005.004,Debeweyin,ETH.005.005
+woreda,ETH.005.005.005,Marsin,ETH.005.005
+woreda,ETH.005.005.006,Kebridehar town,ETH.005.005
+woreda,ETH.005.005.007,Goglo,ETH.005.005
+woreda,ETH.005.005.008,Lasdhankayre,ETH.005.005
+woreda,ETH.005.005.009,Higloley,ETH.005.005
+woreda,ETH.005.005.010,El-Ogaden,ETH.005.005
+woreda,ETH.005.005.011,Bodaley,ETH.005.005
+woreda,ETH.005.006.001,East Imi,ETH.005.006
+woreda,ETH.005.006.002,Adadle,ETH.005.006
+woreda,ETH.005.006.003,Danan,ETH.005.006
+woreda,ETH.005.006.004,Gode,ETH.005.006
+woreda,ETH.005.006.005,Kelafo,ETH.005.006
+woreda,ETH.005.006.006,Mustahil,ETH.005.006
+woreda,ETH.005.006.007,Ferfer,ETH.005.006
+woreda,ETH.005.006.008,Berocano,ETH.005.006
+woreda,ETH.005.006.009,Godey town,ETH.005.006
+woreda,ETH.005.006.010,Elale,ETH.005.006
+woreda,ETH.005.006.011,Aba-Korow,ETH.005.006
+woreda,ETH.005.007.001,Danod,ETH.005.007
+woreda,ETH.005.007.002,Bokh,ETH.005.007
+woreda,ETH.005.007.003,Galadi,ETH.005.007
+woreda,ETH.005.007.004,Warder,ETH.005.007
+woreda,ETH.005.007.005,Daratole,ETH.005.007
+woreda,ETH.005.007.006,Lehel-Yucub,ETH.005.007
+woreda,ETH.005.007.007,Galhamur,ETH.005.007
+woreda,ETH.005.008.001,Charati,ETH.005.008
+woreda,ETH.005.008.002,Elkare /Serer,ETH.005.008
+woreda,ETH.005.008.003,West Imi,ETH.005.008
+woreda,ETH.005.008.004,Hargele,ETH.005.008
+woreda,ETH.005.008.005,Barey,ETH.005.008
+woreda,ETH.005.008.006,Dolobay,ETH.005.008
+woreda,ETH.005.008.007,Raso,ETH.005.008
+woreda,ETH.005.008.008,Kohle /Qoxle,ETH.005.008
+woreda,ETH.005.008.009,God-God,ETH.005.008
+woreda,ETH.005.009.001,Filtu,ETH.005.009
+woreda,ETH.005.009.002,Dolo Ado,ETH.005.009
+woreda,ETH.005.009.003,Goro Baqaqsa,ETH.005.009
+woreda,ETH.005.009.004,Guradamole,ETH.005.009
+woreda,ETH.005.009.005,Deka Suftu,ETH.005.009
+woreda,ETH.005.009.006,Bokolmayo,ETH.005.009
+woreda,ETH.005.010.001,Ayun,ETH.005.010
+woreda,ETH.005.010.002,Elwayne,ETH.005.010
+woreda,ETH.005.010.003,Garbo,ETH.005.010
+woreda,ETH.005.010.004,Sagag,ETH.005.010
+woreda,ETH.005.010.005,Dihun,ETH.005.010
+woreda,ETH.005.010.006,Horshagah,ETH.005.010
+woreda,ETH.005.010.007,Hararey,ETH.005.010
+woreda,ETH.005.011.001,Moyale (SM),ETH.005.011
+woreda,ETH.005.011.002,Hudet,ETH.005.011
+woreda,ETH.005.011.003,Mubarek,ETH.005.011
+woreda,ETH.005.011.004,Qada Duma,ETH.005.011
+woreda,ETH.006.001.001,Gilgel Beles town,ETH.006.001
+woreda,ETH.006.001.002,Dangur,ETH.006.001
+woreda,ETH.006.001.003,Guba,ETH.006.001
+woreda,ETH.006.001.004,Wembera,ETH.006.001
+woreda,ETH.006.001.005,Mandura,ETH.006.001
+woreda,ETH.006.001.006,Dibate,ETH.006.001
+woreda,ETH.006.001.007,Pawe,ETH.006.001
+woreda,ETH.006.001.008,Bulen,ETH.006.001
+woreda,ETH.006.002.001,Menge,ETH.006.002
+woreda,ETH.006.002.002,Kurmuk,ETH.006.002
+woreda,ETH.006.002.003,Abrahmo,ETH.006.002
+woreda,ETH.006.002.004,Sherkole,ETH.006.002
+woreda,ETH.006.002.005,Bambasi,ETH.006.002
+woreda,ETH.006.002.006,Bilidigilu,ETH.006.002
+woreda,ETH.006.002.007,Homosha,ETH.006.002
+woreda,ETH.006.002.008,Undulu,ETH.006.002
+woreda,ETH.006.002.009,Assosa town Admin,ETH.006.002
+woreda,ETH.006.002.010,Bambasi town,ETH.006.002
+woreda,ETH.006.002.011,Ura,ETH.006.002
+woreda,ETH.006.003.001,Kamashi town,ETH.006.003
+woreda,ETH.006.003.002,Zayi,ETH.006.003
+woreda,ETH.006.003.003,Sedal,ETH.006.003
+woreda,ETH.006.003.004,Kamashi,ETH.006.003
+woreda,ETH.006.003.005,Dembe,ETH.006.003
+woreda,ETH.006.003.006,Mezniga,ETH.006.003
+woreda,ETH.006.004.001,Mao-komo Special,ETH.006.004
+woreda,ETH.007.001.001,Kebena Special,ETH.007.001
+woreda,ETH.007.002.001,Abeshege,ETH.007.002
+woreda,ETH.007.002.002,Ezha,ETH.007.002
+woreda,ETH.007.002.003,Gedebano Gutazer Welene,ETH.007.002
+woreda,ETH.007.002.004,Endiguagn,ETH.007.002
+woreda,ETH.007.002.005,Gumer,ETH.007.002
+woreda,ETH.007.002.006,Cheha,ETH.007.002
+woreda,ETH.007.002.007,Enemor Ener,ETH.007.002
+woreda,ETH.007.002.008,Muhur Na Aklil,ETH.007.002
+woreda,ETH.007.002.009,Geta,ETH.007.002
+woreda,ETH.007.002.010,Welkite town,ETH.007.002
+woreda,ETH.007.002.011,Emdebir town,ETH.007.002
+woreda,ETH.007.002.012,Enor Ener,ETH.007.002
+woreda,ETH.007.003.001,Misha,ETH.007.003
+woreda,ETH.007.003.002,Gombora,ETH.007.003
+woreda,ETH.007.003.003,Lemmo,ETH.007.003
+woreda,ETH.007.003.004,Shashogo,ETH.007.003
+woreda,ETH.007.003.005,Misrak Badawacho,ETH.007.003
+woreda,ETH.007.003.006,Soro,ETH.007.003
+woreda,ETH.007.003.007,Duna,ETH.007.003
+woreda,ETH.007.003.008,Analemmo,ETH.007.003
+woreda,ETH.007.003.009,Mirab Badowach,ETH.007.003
+woreda,ETH.007.003.010,Gibe,ETH.007.003
+woreda,ETH.007.003.011,Hosaena town,ETH.007.003
+woreda,ETH.007.003.012,Shone town,ETH.007.003
+woreda,ETH.007.003.013,Gimbichu town,ETH.007.003
+woreda,ETH.007.003.014,Jajura town,ETH.007.003
+woreda,ETH.007.003.015,Ameka,ETH.007.003
+woreda,ETH.007.003.016,Siraro Badawacho,ETH.007.003
+woreda,ETH.007.003.017,Mirab Soro,ETH.007.003
+woreda,ETH.007.004.001,Angacha,ETH.007.004
+woreda,ETH.007.004.002,Kediada Gambela,ETH.007.004
+woreda,ETH.007.004.003,Kacha Bira,ETH.007.004
+woreda,ETH.007.004.004,Hadero Tunto,ETH.007.004
+woreda,ETH.007.004.005,Doyogena,ETH.007.004
+woreda,ETH.007.004.006,Damboya,ETH.007.004
+woreda,ETH.007.004.007,Durame town,ETH.007.004
+woreda,ETH.007.004.008,Adilo,ETH.007.004
+woreda,ETH.007.004.009,Shinshincho town,ETH.007.004
+woreda,ETH.007.004.010,Hadero town,ETH.007.004
+woreda,ETH.007.005.001,Butajira town,ETH.007.005
+woreda,ETH.007.005.002,Bui town,ETH.007.005
+woreda,ETH.007.005.003,Sodo,ETH.007.005
+woreda,ETH.007.005.004,Meskan,ETH.007.005
+woreda,ETH.007.005.005,Misrak Meskan,ETH.007.005
+woreda,ETH.007.005.006,Debub Sodo,ETH.007.005
+woreda,ETH.007.006.001,Kulito town,ETH.007.006
+woreda,ETH.007.006.002,Wera,ETH.007.006
+woreda,ETH.007.006.003,Atote Ulo,ETH.007.006
+woreda,ETH.007.006.004,Wera Djo,ETH.007.006
+woreda,ETH.007.007.001,Alicho Woriro,ETH.007.007
+woreda,ETH.007.007.002,Siltie,ETH.007.007
+woreda,ETH.007.007.003,Lanfero,ETH.007.007
+woreda,ETH.007.007.004,Mierab Azenet Berbere,ETH.007.007
+woreda,ETH.007.007.005,Dalocha,ETH.007.007
+woreda,ETH.007.007.006,Sankura,ETH.007.007
+woreda,ETH.007.007.007,Misrak Azenet Berbere,ETH.007.007
+woreda,ETH.007.007.008,Wulbareg,ETH.007.007
+woreda,ETH.007.007.009,Tora town,ETH.007.007
+woreda,ETH.007.007.010,Worabe town,ETH.007.007
+woreda,ETH.007.007.011,Kibet town,ETH.007.007
+woreda,ETH.007.007.012,Mito,ETH.007.007
+woreda,ETH.007.007.013,Misrak Siltie,ETH.007.007
+woreda,ETH.007.008.001,Saja town,ETH.007.008
+woreda,ETH.007.008.002,Fofa,ETH.007.008
+woreda,ETH.007.008.003,Deri Saja zuria,ETH.007.008
+woreda,ETH.007.008.004,Toba,ETH.007.008
+woreda,ETH.007.009.001,Mareko Special,ETH.007.009
+woreda,ETH.007.010.001,Tembaro Special,ETH.007.010
+woreda,ETH.008.001.001,Boloso Sore,ETH.008.001
+woreda,ETH.008.001.002,Damot Gale,ETH.008.001
+woreda,ETH.008.001.003,Damot Woide,ETH.008.001
+woreda,ETH.008.001.004,Humbo,ETH.008.001
+woreda,ETH.008.001.005,Sodo Zuria,ETH.008.001
+woreda,ETH.008.001.006,Kindo Koyesha,ETH.008.001
+woreda,ETH.008.001.007,Ofa,ETH.008.001
+woreda,ETH.008.001.008,Boloso Bombe,ETH.008.001
+woreda,ETH.008.001.009,Damot Sore,ETH.008.001
+woreda,ETH.008.001.010,Kindo Daddaye,ETH.008.001
+woreda,ETH.008.001.011,Damot Pullasa,ETH.008.001
+woreda,ETH.008.001.012,Duguna Fango,ETH.008.001
+woreda,ETH.008.001.013,Sodo town,ETH.008.001
+woreda,ETH.008.001.014,Areka town,ETH.008.001
+woreda,ETH.008.001.015,Boditi town,ETH.008.001
+woreda,ETH.008.001.016,Tebela town,ETH.008.001
+woreda,ETH.008.001.017,Gesuba town,ETH.008.001
+woreda,ETH.008.001.018,Gununo Hamus town,ETH.008.001
+woreda,ETH.008.001.019,Hobicha Abaya,ETH.008.001
+woreda,ETH.008.001.020,Kawo Koyesha,ETH.008.001
+woreda,ETH.008.001.021,Abela Abaya,ETH.008.001
+woreda,ETH.008.001.022,Bayera Koyesha,ETH.008.001
+woreda,ETH.008.001.023,Bale Awassa town,ETH.008.001
+woreda,ETH.008.002.001,Arba Minch town,ETH.008.002
+woreda,ETH.008.002.002,Arba Minch Zuria,ETH.008.002
+woreda,ETH.008.002.003,Birbir town,ETH.008.002
+woreda,ETH.008.002.004,Bonke,ETH.008.002
+woreda,ETH.008.002.005,Boreda,ETH.008.002
+woreda,ETH.008.002.006,Chencha town,ETH.008.002
+woreda,ETH.008.002.007,Chencha Zuriya,ETH.008.002
+woreda,ETH.008.002.008,Daramalo,ETH.008.002
+woreda,ETH.008.002.009,Dita,ETH.008.002
+woreda,ETH.008.002.010,Gacho Baba,ETH.008.002
+woreda,ETH.008.002.011,Garda Marta,ETH.008.002
+woreda,ETH.008.002.012,Geressie,ETH.008.002
+woreda,ETH.008.002.013,Geressie town,ETH.008.002
+woreda,ETH.008.002.014,Kemba town,ETH.008.002
+woreda,ETH.008.002.015,Kemba Zuria,ETH.008.002
+woreda,ETH.008.002.016,Kogota /Ezo,ETH.008.002
+woreda,ETH.008.002.017,Kucha,ETH.008.002
+woreda,ETH.008.002.018,Kucha Alpha,ETH.008.002
+woreda,ETH.008.002.019,Mirab Abaya,ETH.008.002
+woreda,ETH.008.002.020,Selamber town,ETH.008.002
+woreda,ETH.008.003.001,Beto town,ETH.008.003
+woreda,ETH.008.003.002,Buleqi town,ETH.008.003
+woreda,ETH.008.003.003,Denba Gofa,ETH.008.003
+woreda,ETH.008.003.004,Gezei Gofa,ETH.008.003
+woreda,ETH.008.003.005,Laha town,ETH.008.003
+woreda,ETH.008.003.006,Melekoza,ETH.008.003
+woreda,ETH.008.003.007,Melo Gada,ETH.008.003
+woreda,ETH.008.003.008,O'yida,ETH.008.003
+woreda,ETH.008.003.009,Sawla town,ETH.008.003
+woreda,ETH.008.003.010,Uba Debre Tsehay,ETH.008.003
+woreda,ETH.008.003.011,Zala,ETH.008.003
+woreda,ETH.008.004.001,Basketo Special,ETH.008.004
+woreda,ETH.008.004.002,Laska town,ETH.008.004
+woreda,ETH.008.005.001,Baka Dawula,ETH.008.005
+woreda,ETH.008.005.002,Gelila town,ETH.008.005
+woreda,ETH.008.005.003,Jinka town,ETH.008.005
+woreda,ETH.008.005.004,North Ari,ETH.008.005
+woreda,ETH.008.005.005,South Ari,ETH.008.005
+woreda,ETH.008.005.006,Wub Ari,ETH.008.005
+woreda,ETH.008.006.001,Alle Special,ETH.008.006
+woreda,ETH.008.007.001,Derashe,ETH.008.007
+woreda,ETH.008.007.002,Gidole town,ETH.008.007
+woreda,ETH.008.008.001,Amaro,ETH.008.008
+woreda,ETH.008.008.002,Kele town,ETH.008.008
+woreda,ETH.008.009.001,Kena,ETH.008.009
+woreda,ETH.008.009.002,Karat Zuria,ETH.008.009
+woreda,ETH.008.009.003,Karat town,ETH.008.009
+woreda,ETH.008.009.004,Segen Zuria,ETH.008.009
+woreda,ETH.008.009.005,Kolme,ETH.008.009
+woreda,ETH.008.010.001,Burji,ETH.008.010
+woreda,ETH.008.011.001,Wenago,ETH.008.011
+woreda,ETH.008.011.002,Yirgachefe,ETH.008.011
+woreda,ETH.008.011.003,Kochere,ETH.008.011
+woreda,ETH.008.011.004,Bule,ETH.008.011
+woreda,ETH.008.011.005,Dila Zuria,ETH.008.011
+woreda,ETH.008.011.006,Gedeb,ETH.008.011
+woreda,ETH.008.011.007,Rape,ETH.008.011
+woreda,ETH.008.011.008,Churso,ETH.008.011
+woreda,ETH.008.011.009,Dila town,ETH.008.011
+woreda,ETH.008.011.010,Gedeb town,ETH.008.011
+woreda,ETH.008.011.011,Yirgachefe town,ETH.008.011
+woreda,ETH.008.011.012,Chelelektu town,ETH.008.011
+woreda,ETH.008.011.013,Wonago town,ETH.008.011
+woreda,ETH.008.012.001,Bena Tsemay,ETH.008.012
+woreda,ETH.008.012.002,Dasenech /Kuraz,ETH.008.012
+woreda,ETH.008.012.003,Hamer,ETH.008.012
+woreda,ETH.008.012.004,Malie,ETH.008.012
+woreda,ETH.008.012.005,Nyngatom,ETH.008.012
+woreda,ETH.008.012.006,Salamago,ETH.008.012
+woreda,ETH.008.012.007,Turmi town,ETH.008.012
+woreda,ETH.009.001.001,Anderacha,ETH.009.001
+woreda,ETH.009.001.002,Masha,ETH.009.001
+woreda,ETH.009.001.003,Yeki,ETH.009.001
+woreda,ETH.009.001.004,Tepi,ETH.009.001
+woreda,ETH.009.001.005,Masha town,ETH.009.001
+woreda,ETH.009.002.001,Saylem,ETH.009.002
+woreda,ETH.009.002.002,Gesha,ETH.009.002
+woreda,ETH.009.002.003,Gewata,ETH.009.002
+woreda,ETH.009.002.004,Gimbo,ETH.009.002
+woreda,ETH.009.002.005,Adiyio,ETH.009.002
+woreda,ETH.009.002.006,Tullo,ETH.009.002
+woreda,ETH.009.002.007,Cheta,ETH.009.002
+woreda,ETH.009.002.008,Decha,ETH.009.002
+woreda,ETH.009.002.009,Chena,ETH.009.002
+woreda,ETH.009.002.010,Bita,ETH.009.002
+woreda,ETH.009.002.011,Bonga town,ETH.009.002
+woreda,ETH.009.002.012,Goba (SW),ETH.009.002
+woreda,ETH.009.002.013,Shisho Ande,ETH.009.002
+woreda,ETH.009.002.014,Wacha town,ETH.009.002
+woreda,ETH.009.002.015,Deka town,ETH.009.002
+woreda,ETH.009.002.016,Awurada town,ETH.009.002
+woreda,ETH.009.002.017,Shishinda town,ETH.009.002
+woreda,ETH.009.003.001,Sheko,ETH.009.003
+woreda,ETH.009.003.002,Gurafereda,ETH.009.003
+woreda,ETH.009.003.003,Debub Bench,ETH.009.003
+woreda,ETH.009.003.004,Shay Bench,ETH.009.003
+woreda,ETH.009.003.005,Semen Bench,ETH.009.003
+woreda,ETH.009.003.006,Gidi Bench,ETH.009.003
+woreda,ETH.009.003.007,Mizan Aman town,ETH.009.003
+woreda,ETH.009.003.008,Size town,ETH.009.003
+woreda,ETH.009.003.009,Biftu town,ETH.009.003
+woreda,ETH.009.003.010,Sheko town,ETH.009.003
+woreda,ETH.009.004.001,Tocha,ETH.009.004
+woreda,ETH.009.004.002,Mareka,ETH.009.004
+woreda,ETH.009.004.003,Loma,ETH.009.004
+woreda,ETH.009.004.004,Gena,ETH.009.004
+woreda,ETH.009.004.005,Esara,ETH.009.004
+woreda,ETH.009.004.006,Kachi,ETH.009.004
+woreda,ETH.009.004.007,Tercha Zuriya,ETH.009.004
+woreda,ETH.009.004.008,Mari Mansa,ETH.009.004
+woreda,ETH.009.004.009,Disa,ETH.009.004
+woreda,ETH.009.004.010,Zabagazo,ETH.009.004
+woreda,ETH.009.004.011,Tercha town,ETH.009.004
+woreda,ETH.009.004.012,Gesa town,ETH.009.004
+woreda,ETH.009.005.001,Gachit,ETH.009.005
+woreda,ETH.009.005.002,Menit Goldiye,ETH.009.005
+woreda,ETH.009.005.003,Gori Gesha,ETH.009.005
+woreda,ETH.009.005.004,Menit Shasha,ETH.009.005
+woreda,ETH.009.005.005,Bero,ETH.009.005
+woreda,ETH.009.005.006,Surma,ETH.009.005
+woreda,ETH.009.005.007,Maji,ETH.009.005
+woreda,ETH.009.005.008,Bachuma town,ETH.009.005
+woreda,ETH.009.005.009,Jemu town,ETH.009.005
+woreda,ETH.009.005.010,Maji Tum town,ETH.009.005
+woreda,ETH.009.006.001,Konta Koysha,ETH.009.006
+woreda,ETH.009.006.002,Chida town,ETH.009.006
+woreda,ETH.009.006.003,Amaya town,ETH.009.006
+woreda,ETH.009.006.004,Elahanchano,ETH.009.006
+woreda,ETH.009.006.005,Ameya Zuria,ETH.009.006
+woreda,ETH.010.001.001,Akobo,ETH.010.001
+woreda,ETH.010.001.002,Lare,ETH.010.001
+woreda,ETH.010.001.003,Jikawo,ETH.010.001
+woreda,ETH.010.001.004,Wantawo,ETH.010.001
+woreda,ETH.010.001.005,Makuey,ETH.010.001
+woreda,ETH.010.002.001,Gambela National Park,ETH.010.002
+woreda,ETH.010.002.002,Abobo,ETH.010.002
+woreda,ETH.010.002.003,Gambela Zuria,ETH.010.002
+woreda,ETH.010.002.004,Gog,ETH.010.002
+woreda,ETH.010.002.005,Jore,ETH.010.002
+woreda,ETH.010.002.006,Dima (GM),ETH.010.002
+woreda,ETH.010.002.007,Gambela town,ETH.010.002
+woreda,ETH.010.003.001,Godere,ETH.010.003
+woreda,ETH.010.003.002,Mengesh,ETH.010.003
+woreda,ETH.010.004.001,Itang,ETH.010.004
+woreda,ETH.011.001.001,Sofi,ETH.011.001
+woreda,ETH.011.001.002,Shenkor,ETH.011.001
+woreda,ETH.011.001.003,Jinela,ETH.011.001
+woreda,ETH.011.001.004,Hakim,ETH.011.001
+woreda,ETH.011.001.005,Erer (HR),ETH.011.001
+woreda,ETH.011.001.006,Dire Teyara,ETH.011.001
+woreda,ETH.011.001.007,Amir Nur,ETH.011.001
+woreda,ETH.011.001.008,Aboker,ETH.011.001
+woreda,ETH.011.001.009,Abadir,ETH.011.001
+woreda,ETH.012.001.001,Akaki Kality Sub City,ETH.012.001
+woreda,ETH.012.001.002,Nifas Silk Lafto Sub City,ETH.012.001
+woreda,ETH.012.001.003,Kolfe Keraniyo Sub City,ETH.012.001
+woreda,ETH.012.001.004,Bole Sub City,ETH.012.001
+woreda,ETH.012.001.005,Lideta Sub City,ETH.012.001
+woreda,ETH.012.001.006,Kirkos Sub City,ETH.012.001
+woreda,ETH.012.001.007,Yeka Sub City,ETH.012.001
+woreda,ETH.012.001.008,Addis Ketema Sub City,ETH.012.001
+woreda,ETH.012.001.009,Arada Sub City,ETH.012.001
+woreda,ETH.012.001.010,Gulele Sub City,ETH.012.001
+woreda,ETH.012.001.011,Lemi Kura Sub City,ETH.012.001
+woreda,ETH.013.001.001,Sabian,ETH.013.001
+woreda,ETH.013.001.002,Malka Jabti /M.Jebdu,ETH.013.001
+woreda,ETH.013.001.003,Legehare,ETH.013.001
+woreda,ETH.013.001.004,Addis Ketema (DD),ETH.013.001
+woreda,ETH.013.001.005,Gende Kore,ETH.013.001
+woreda,ETH.013.001.006,Dechatu,ETH.013.001
+woreda,ETH.013.001.007,Hafat Issa,ETH.013.001
+woreda,ETH.013.001.008,Kazira,ETH.013.001
+woreda,ETH.013.001.009,Police Maret,ETH.013.001
+woreda,ETH.013.002.001,Aseliso,ETH.013.002
+woreda,ETH.013.002.002,Jeldessa,ETH.013.002
+woreda,ETH.013.002.003,Wahil,ETH.013.002
+woreda,ETH.013.002.004,Biyoawale,ETH.013.002
+woreda,ETH.014.001.001,Hawassa town,ETH.014.001
+woreda,ETH.014.002.001,Wondo-Genet town,ETH.014.002
+woreda,ETH.014.002.002,Wondo-Genet,ETH.014.002
+woreda,ETH.014.002.003,Malga,ETH.014.002
+woreda,ETH.014.002.004,Gorche,ETH.014.002
+woreda,ETH.014.002.005,Hawela,ETH.014.002
+woreda,ETH.014.002.006,Leku town,ETH.014.002
+woreda,ETH.014.002.007,Shebe Dino,ETH.014.002
+woreda,ETH.014.002.008,Boricha,ETH.014.002
+woreda,ETH.014.002.009,Bilate Zuria,ETH.014.002
+woreda,ETH.014.002.010,Hawassa Zuria,ETH.014.002
+woreda,ETH.014.003.001,Arbegona,ETH.014.003
+woreda,ETH.014.003.002,Shafamo,ETH.014.003
+woreda,ETH.014.003.003,Wonosho,ETH.014.003
+woreda,ETH.014.003.004,Yirgalem town,ETH.014.003
+woreda,ETH.014.003.005,Dale,ETH.014.003
+woreda,ETH.014.003.006,Darara,ETH.014.003
+woreda,ETH.014.003.007,Loka Abaya,ETH.014.003
+woreda,ETH.014.004.001,Bursa,ETH.014.004
+woreda,ETH.014.004.002,Teticha,ETH.014.004
+woreda,ETH.014.004.003,Aleta Wendo,ETH.014.004
+woreda,ETH.014.004.004,Aleta Wondo town,ETH.014.004
+woreda,ETH.014.004.005,Aleta Chuko,ETH.014.004
+woreda,ETH.014.004.006,Chuko town,ETH.014.004
+woreda,ETH.014.004.007,Dara,ETH.014.004
+woreda,ETH.014.004.008,Dara Otilicho,ETH.014.004
+woreda,ETH.014.004.009,Hulla,ETH.014.004
+woreda,ETH.014.004.010,Chirone,ETH.014.004
+woreda,ETH.014.005.001,Bura,ETH.014.005
+woreda,ETH.014.005.002,Bona Zuria,ETH.014.005
+woreda,ETH.014.005.003,Bensa,ETH.014.005
+woreda,ETH.014.005.004,Daye town,ETH.014.005
+woreda,ETH.014.005.005,Daella,ETH.014.005
+woreda,ETH.014.005.006,Chire,ETH.014.005
+woreda,ETH.014.005.007,Aroresa,ETH.014.005
+woreda,ETH.014.005.008,Hokko,ETH.014.005
+woreda,ETH.014.005.009,Chabe Gambeltu,ETH.014.005
+woreda,ETH.015.001.001,Setit Humera town,ETH.015.001
+woreda,ETH.015.001.002,Korarit,ETH.015.001
+woreda,ETH.015.001.003,Kafta Humera,ETH.015.001
+woreda,ETH.015.001.004,Welkait,ETH.015.001
+woreda,ETH.015.001.005,Tsegede,ETH.015.001
+woreda,ETH.015.001.006,May Kadra,ETH.015.001
+woreda,ETH.015.001.007,Dansha town,ETH.015.001
+woreda,ETH.015.001.008,Awra,ETH.015.001
+woreda,ETH.015.001.009,May Gaba,ETH.015.001
+woreda,ETH.015.002.001,Tselemti /West Telemt,ETH.015.002
+woreda,ETH.015.002.002,Laelay Tselemti,ETH.015.002
+woreda,ETH.015.002.003,May Tsebri town,ETH.015.002
+woreda,ETH.015.003.001,Raya Alamata,ETH.015.003
+woreda,ETH.015.003.002,Ofla,ETH.015.003
+woreda,ETH.015.003.003,Korem town,ETH.015.003
+woreda,ETH.015.003.004,Alamata town,ETH.015.003
+woreda,ETH.015.003.005,Zata,ETH.015.003
+woreda,ETH.015.003.006,Chercher,ETH.015.003
