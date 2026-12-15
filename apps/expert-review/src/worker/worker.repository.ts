@@ -77,7 +77,14 @@ function decodeCursor(
     if (splitAt <= 0) return null;
     const createdAt = raw.slice(0, splitAt);
     const id = raw.slice(splitAt + 1);
-    if (!createdAt || !id) return null;
+    if (Number.isNaN(Date.parse(createdAt))) return null;
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        id,
+      )
+    ) {
+      return null;
+    }
     return { createdAt, id };
   } catch {
     return null;
@@ -106,12 +113,17 @@ function mapRow(row: ReferralSqlRow): ReferralRecord {
 }
 
 function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'code' in err &&
-    (err as { code: string }).code === '23505'
-  );
+  return pgCode(err) === '23505';
+}
+
+function isCheckViolation(err: unknown): boolean {
+  return pgCode(err) === '23514';
+}
+
+function pgCode(err: unknown): string | undefined {
+  return typeof err === 'object' && err !== null && 'code' in err
+    ? (err as { code: string }).code
+    : undefined;
 }
 
 @Injectable()
@@ -188,6 +200,11 @@ export class WorkerRepository {
       );
     } catch (err) {
       if (isUniqueViolation(err)) throw new ConflictError();
+      if (isCheckViolation(err)) {
+        throw new ValidationError({
+          message: ['Message must not be empty.'],
+        });
+      }
       throw err;
     }
   }

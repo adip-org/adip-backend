@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { ForbiddenError, NotFoundError, ValidationError } from '@app/common';
 import { CropRepository } from './crop.repository';
-import { CropService, IdentityClient } from './crop.service';
+import { CropService, IdentityClient, type ReviewClient } from './crop.service';
 import { validatePhotoBuffer } from './photo-storage';
 
 // Valid 1x1 PNG buffer
@@ -165,6 +165,86 @@ describe('CropService', () => {
       }),
     ).rejects.toThrow(ForbiddenError);
     expect(service).toBeDefined();
+  });
+
+  it('leaves the case pending when expert-review is down', async () => {
+    const { repo } = makeService();
+    const pending = {
+      id: caseId,
+      cropName: 'Maize',
+      symptoms: 'Leaf spots',
+      status: 'submitted' as const,
+      photoId: null,
+      referralPending: true,
+      assessment: null,
+      workerReply: null,
+      createdAt: '2026-12-09T09:00:00.000Z',
+      referredAt: null,
+    };
+    (repo.requestManualReferral as jest.Mock).mockResolvedValue(pending);
+    (repo as unknown as { getReferralTarget: jest.Mock }).getReferralTarget =
+      jest.fn().mockResolvedValue({
+        caseId,
+        farmerId: farmerUser.id,
+        woredaId: woredaA,
+        reason: 'farmer_requested',
+      });
+    (repo.markReferralAccepted as unknown as jest.Mock) = jest.fn();
+    const review: ReviewClient = {
+      createReferral: jest.fn().mockRejectedValue(new Error('down')),
+    };
+    const service = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      review,
+    );
+    const res = await service.referCase(caseId, farmerUser, 'key-1');
+    expect(res.referralPending).toBe(true);
+    expect(repo.markReferralAccepted).not.toHaveBeenCalled();
+  });
+
+  it('clears the pending flag when expert-review accepts the referral', async () => {
+    const { repo } = makeService();
+    const pending = {
+      id: caseId,
+      cropName: 'Maize',
+      symptoms: '',
+      status: 'submitted' as const,
+      photoId: null,
+      referralPending: true,
+      assessment: null,
+      workerReply: null,
+      createdAt: '2026-12-09T09:00:00.000Z',
+      referredAt: null,
+    };
+    (repo.requestManualReferral as jest.Mock).mockResolvedValue(pending);
+    (repo as unknown as { getReferralTarget: jest.Mock }).getReferralTarget =
+      jest.fn().mockResolvedValue({
+        caseId,
+        farmerId: farmerUser.id,
+        woredaId: woredaA,
+        reason: 'farmer_requested',
+      });
+    (repo.markReferralAccepted as jest.Mock) = jest.fn().mockResolvedValue({
+      ...pending,
+      status: 'referred',
+      referralPending: false,
+    });
+    const review: ReviewClient = {
+      createReferral: jest.fn().mockResolvedValue({ id: 'ref-1', caseId }),
+    };
+    const service = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      review,
+    );
+    const res = await service.referCase(caseId, farmerUser, 'key-1');
+    expect(res.referralPending).toBe(false);
+    expect(res.status).toBe('referred');
   });
 
   it('denies another farmer accessing photo metadata', async () => {

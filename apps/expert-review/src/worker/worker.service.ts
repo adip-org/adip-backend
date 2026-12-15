@@ -122,9 +122,6 @@ export class WorkerService {
     row: ReferralRecord,
   ): Promise<ReferralDto> {
     const cropCase = await this.crop.getCase(row.caseId, actorId);
-    if (cropCase.photoId) {
-      await this.crop.getPhoto(row.caseId, cropCase.photoId, actorId);
-    }
     return {
       id: row.id,
       caseId: row.caseId,

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
@@ -33,6 +33,7 @@ export class ReplyInputDto {
   action!: 'advise' | 'request_clearer_photo';
 
   @ApiProperty({ minLength: 1, maxLength: 4000 })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
   @MaxLength(4000)

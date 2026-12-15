@@ -9,7 +9,7 @@ import { rmSync } from 'node:fs';
 import { configureApp, PG_POOL } from '@app/common';
 import type { Pool } from 'pg';
 import { CropReportingModule } from '../src/crop-reporting.module';
-import { IDENTITY_CLIENT, type IdentityClient } from '../src/cases/crop.service';
+import { IDENTITY_CLIENT, REVIEW_CLIENT, type IdentityClient, type ReviewClient } from '../src/cases/crop.service';
 
 const VALID_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -39,11 +39,17 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       }),
     };
 
+    const reviewDown: ReviewClient = {
+      createReferral: () => Promise.reject(new Error('expert-review down')),
+    };
+
     const moduleRef = await Test.createTestingModule({
       imports: [CropReportingModule],
     })
       .overrideProvider(IDENTITY_CLIENT)
       .useValue(stubIdentity)
+      .overrideProvider(REVIEW_CLIENT)
+      .useValue(reviewDown)
       .compile();
 
     app = configureApp(moduleRef.createNestApplication());
