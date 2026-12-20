@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -34,6 +36,7 @@ export class NotificationsController {
 
   /** POST /v1/notifications/:notificationId/read */
   @Post(':notificationId/read')
+  @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: NotificationDto })
   markAsRead(
     @Param('notificationId', new ParseUUIDPipe({ version: '4' }))
