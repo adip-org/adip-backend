@@ -26,6 +26,7 @@ const callers = ['crop-reporting', 'ai-assessment', 'expert-review', 'notificati
 const values = {
   POSTGRES_PASSWORD: secret(),
   AUTH_DB_PASSWORD: secret(),
+  REVIEW_DB_PASSWORD: secret(),
   JWT_PRIVATE_KEY: oneLine(privateKey),
   JWT_PUBLIC_KEY: oneLine(publicKey),
   INTERNAL_SERVICE_CREDENTIALS: callers.map((c) => `${c}:${secret()}`).join(','),
