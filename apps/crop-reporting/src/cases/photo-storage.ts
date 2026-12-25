@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { AppError } from '@app/common';
+import { AppError, NotFoundError } from '@app/common';
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MiB
 export const MAX_PHOTO_EDGE_PX = 1600;
@@ -150,5 +150,12 @@ export async function readPhotoFile(
   storageDir: string,
   storageKey: string,
 ): Promise<Buffer> {
-  return readFile(join(storageDir, storageKey));
+  try {
+    return await readFile(join(storageDir, storageKey));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      throw new NotFoundError();
+    }
+    throw err;
+  }
 }

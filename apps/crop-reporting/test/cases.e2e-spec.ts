@@ -30,7 +30,13 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
   const farmerBId = '00000000-0000-4000-8000-000000000002';
   const workerId = '00000000-0000-4000-8000-000000000003';
 
+  const testPhotoDir = './data/photos-e2e-test';
+  let originalPhotoDir: string | undefined;
+
   beforeAll(async () => {
+    originalPhotoDir = process.env.PHOTO_STORAGE_DIR;
+    process.env.PHOTO_STORAGE_DIR = testPhotoDir;
+
     const stubIdentity: IdentityClient = {
       getUser: async (userId: string) => ({
         id: userId,
@@ -98,7 +104,12 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       "DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)",
       [farmerAId, farmerBId],
     );
-    rmSync('./data/photos', { recursive: true, force: true });
+    if (originalPhotoDir === undefined) {
+      delete process.env.PHOTO_STORAGE_DIR;
+    } else {
+      process.env.PHOTO_STORAGE_DIR = originalPhotoDir;
+    }
+    rmSync(testPhotoDir, { recursive: true, force: true });
     await app.close();
   });
 

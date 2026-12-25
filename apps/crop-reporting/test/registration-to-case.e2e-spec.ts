@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
@@ -43,6 +44,7 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
     const cropModule = await Test.createTestingModule({
       imports: [CropReportingModule],
     }).compile();
+    cropModule.get(ConfigService).set('AUTH_URL', process.env.AUTH_URL);
     cropApp = configureApp(cropModule.createNestApplication());
     await cropApp.init();
 
