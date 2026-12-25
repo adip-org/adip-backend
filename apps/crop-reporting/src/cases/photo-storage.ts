@@ -37,7 +37,11 @@ function parseJpegDimensions(buf: Buffer): { width: number; height: number } {
     const marker = buf[offset + 1];
     offset += 2;
     // Standalone markers without length
-    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+    if (
+      marker === 0xd8 ||
+      marker === 0xd9 ||
+      (marker >= 0xd0 && marker <= 0xd7)
+    ) {
       continue;
     }
     if (offset + 2 > buf.length) break;
@@ -87,7 +91,12 @@ export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
   let mime: 'image/jpeg' | 'image/png';
   let dims: { width: number; height: number };
 
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+  if (
+    buf.length >= 3 &&
+    buf[0] === 0xff &&
+    buf[1] === 0xd8 &&
+    buf[2] === 0xff
+  ) {
     mime = 'image/jpeg';
     dims = parseJpegDimensions(buf);
   } else if (

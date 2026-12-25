@@ -32,8 +32,7 @@ function mapRow(row: AssessmentRow): AssessmentRecord {
     result: {
       outcome: row.outcome,
       label: row.label,
-      confidence:
-        row.confidence === null ? null : Number(row.confidence),
+      confidence: row.confidence === null ? null : Number(row.confidence),
       reason: row.reason,
     },
     createdAt: row.created_at.toISOString(),
@@ -102,7 +101,9 @@ export class PgAssessmentRepository
       existing.photoId !== record.photoId ||
       existing.cropId !== record.cropId
     ) {
-      throw new ConflictError('Attempt ID reused with different case metadata.');
+      throw new ConflictError(
+        'Attempt ID reused with different case metadata.',
+      );
     }
     return existing;
   }

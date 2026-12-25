@@ -16,27 +16,25 @@ export class DeterministicFakeVisionAdapter implements AiVisionProviderPort {
     this.modelName = modelName;
   }
 
-  async analyzeCropPhoto(
-    input: AnalyzeCropPhotoInput,
-  ): Promise<RawAiPrediction> {
+  analyzeCropPhoto(input: AnalyzeCropPhotoInput): Promise<RawAiPrediction> {
     if (input.photo.bytes.byteLength < 10) {
-      return {
+      return Promise.resolve({
         status: 'unsupported',
         label: null,
         confidence: null,
         reason: 'Image is too small for deterministic fake analysis.',
         provider: this.providerName,
         model: this.modelName,
-      };
+      });
     }
 
-    return {
+    return Promise.resolve({
       status: 'classified',
       label: 'Leaf blight',
       confidence: 0.84,
       reason: 'Deterministic test prediction.',
       provider: this.providerName,
       model: this.modelName,
-    };
+    });
   }
 }

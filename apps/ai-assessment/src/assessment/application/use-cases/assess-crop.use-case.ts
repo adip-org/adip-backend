@@ -44,7 +44,9 @@ export class AssessCropUseCase {
         existing.photoId !== request.photoId ||
         existing.cropId !== request.cropId
       ) {
-        throw new ConflictError('Attempt ID reused with different case metadata.');
+        throw new ConflictError(
+          'Attempt ID reused with different case metadata.',
+        );
       }
       return existing.result;
     }

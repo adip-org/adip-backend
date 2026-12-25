@@ -61,7 +61,13 @@ export class GeminiVisionAdapter implements AiVisionProviderPort {
     for (let idx = 0; idx < modelsToTry.length; idx++) {
       const activeModel = modelsToTry[idx];
       const hasFallback = idx < modelsToTry.length - 1;
-      const attempt = await this.invokeModel(activeModel, input.cropId, input.photo.mimeType, base64, !hasFallback);
+      const attempt = await this.invokeModel(
+        activeModel,
+        input.cropId,
+        input.photo.mimeType,
+        base64,
+        !hasFallback,
+      );
       if (attempt.ok) return attempt.prediction;
       lastFailure = attempt.prediction;
       if (!hasFallback || !attempt.retryable) {
@@ -136,7 +142,10 @@ export class GeminiVisionAdapter implements AiVisionProviderPort {
         };
       }
 
-      if ((res.status !== 503 && res.status !== 429) || attempt + 1 >= maxAttempts) {
+      if (
+        (res.status !== 503 && res.status !== 429) ||
+        attempt + 1 >= maxAttempts
+      ) {
         break;
       }
       await new Promise((resolve) => setTimeout(resolve, 600));

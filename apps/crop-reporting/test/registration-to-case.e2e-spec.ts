@@ -1,10 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { configureApp, PG_POOL } from '@app/common';
+import { configureApp } from '@app/common';
 import { Pool } from 'pg';
 import { AuthModule } from '../../auth/src/auth.module';
 import { CropReportingModule } from '../src/crop-reporting.module';
@@ -18,7 +19,7 @@ import { CropReportingModule } from '../src/crop-reporting.module';
  * - Verifies POST /v1/cases rejects another woreda with 403 Forbidden
  */
 describe('registration to crop report submission (e2e, real auth + crop-reporting)', () => {
-  let authApp: INestApplication<App>;
+  let authApp: INestApplication<Server>;
   let cropApp: INestApplication<App>;
   let adminPool: Pool;
   let originalAuthUrl: string | undefined;
@@ -36,7 +37,9 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
     const authModule = await Test.createTestingModule({
       imports: [AuthModule],
     }).compile();
-    authApp = configureApp(authModule.createNestApplication());
+    authApp = configureApp(
+      authModule.createNestApplication(),
+    ) as INestApplication<Server>;
     await authApp.listen(0, '127.0.0.1');
     const authAddr = authApp.getHttpServer().address() as AddressInfo;
     process.env.AUTH_URL = `http://127.0.0.1:${authAddr.port}/v1`;
@@ -45,7 +48,9 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
       imports: [CropReportingModule],
     }).compile();
     cropModule.get(ConfigService).set('AUTH_URL', process.env.AUTH_URL);
-    cropApp = configureApp(cropModule.createNestApplication());
+    cropApp = configureApp(
+      cropModule.createNestApplication(),
+    ) as INestApplication<App>;
     await cropApp.init();
 
     adminPool = new Pool({
@@ -66,9 +71,17 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
     }
 
     for (const id of createdCaseIds) {
-      await adminPool.query('DELETE FROM crop_reporting.jobs WHERE case_id = $1', [id]);
-      await adminPool.query('DELETE FROM crop_reporting.photos WHERE case_id = $1', [id]);
-      await adminPool.query('DELETE FROM crop_reporting.cases WHERE id = $1', [id]);
+      await adminPool.query(
+        'DELETE FROM crop_reporting.jobs WHERE case_id = $1',
+        [id],
+      );
+      await adminPool.query(
+        'DELETE FROM crop_reporting.photos WHERE case_id = $1',
+        [id],
+      );
+      await adminPool.query('DELETE FROM crop_reporting.cases WHERE id = $1', [
+        id,
+      ]);
     }
     if (createdUserIds.length > 0) {
       await adminPool.query(
@@ -92,7 +105,14 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
     const regionsRes = await request(authApp.getHttpServer())
       .get('/v1/auth/areas')
       .expect(200);
-    const regions = regionsRes.body.items as Array<{ id: string; name: string }>;
+    const regions = (
+      regionsRes.body as {
+        items: Array<{
+          id: string;
+          name: string;
+        }>;
+      }
+    ).items;
     const oromia = regions.find((r) => r.name === 'Oromia');
     expect(oromia).toBeDefined();
 
@@ -100,7 +120,9 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
       .get('/v1/auth/areas')
       .query({ parentId: oromia!.id })
       .expect(200);
-    const zones = zonesRes.body.items as Array<{ id: string; name: string }>;
+    const zones = (
+      zonesRes.body as { items: Array<{ id: string; name: string }> }
+    ).items;
     const eastShewa = zones.find((z) => z.name === 'East Shewa');
     expect(eastShewa).toBeDefined();
 
@@ -108,7 +130,14 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
       .get('/v1/auth/areas')
       .query({ parentId: eastShewa!.id })
       .expect(200);
-    const woredas = woredasRes.body.items as Array<{ id: string; name: string }>;
+    const woredas = (
+      woredasRes.body as {
+        items: Array<{
+          id: string;
+          name: string;
+        }>;
+      }
+    ).items;
     const dugda = woredas.find((w) => w.name === 'Dugda');
     const adaa = woredas.find((w) => w.name === "Ada'a");
     expect(dugda).toBeDefined();
@@ -128,17 +157,21 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
       })
       .expect(201);
 
-    const token = signUpRes.body.accessToken as string;
-    const userId = signUpRes.body.user.id as string;
+    const signUpBody = signUpRes.body as {
+      accessToken: string;
+      user: { id: string; woredaIds: string[] };
+    };
+    const token = signUpBody.accessToken;
+    const userId = signUpBody.user.id;
     createdUserIds.push(userId);
-    expect(signUpRes.body.user.woredaIds).toEqual([dugda!.id]);
+    expect(signUpBody.user.woredaIds).toEqual([dugda!.id]);
 
     // 3. Query assigned location hierarchy from crop-reporting (calls real auth internal API)
     const assignedRes = await request(cropApp.getHttpServer())
       .get('/v1/admin-areas/assigned')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect(assignedRes.body.items).toEqual([
+    expect((assignedRes.body as { items: unknown[] }).items).toEqual([
       {
         regionId: oromia!.id,
         regionName: 'Oromia',
@@ -154,7 +187,8 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
       .get('/v1/crops')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    const cropId = (cropsRes.body.items as Array<{ id: string }>)[0].id;
+    const cropId = (cropsRes.body as { items: Array<{ id: string }> }).items[0]
+      .id;
 
     // 5. Attempting to submit with a different woreda (Ada'a) must be rejected with 403
     const forbiddenRes = await request(cropApp.getHttpServer())
@@ -166,8 +200,14 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
         symptoms: 'Attempted cross-woreda report',
       })
       .expect(403);
-    expect(forbiddenRes.body.code).toBe('FORBIDDEN');
-    expect(forbiddenRes.body.message).toBe('Woreda is not permitted for this account.');
+    const forbiddenBody = forbiddenRes.body as {
+      code: string;
+      message: string;
+    };
+    expect(forbiddenBody.code).toBe('FORBIDDEN');
+    expect(forbiddenBody.message).toBe(
+      'Woreda is not permitted for this account.',
+    );
 
     // 6. Submitting with the farmer's registered woreda (Dugda) succeeds with 201
     const createdRes = await request(cropApp.getHttpServer())
@@ -179,8 +219,13 @@ describe('registration to crop report submission (e2e, real auth + crop-reportin
         symptoms: 'Yellowing leaves',
       })
       .expect(201);
-    createdCaseIds.push(createdRes.body.id as string);
-    expect(createdRes.body.woredaName).toBe('Dugda');
-    expect(createdRes.body.status).toBe('submitted');
+    const createdBody = createdRes.body as {
+      id: string;
+      woredaName: string;
+      status: string;
+    };
+    createdCaseIds.push(createdBody.id);
+    expect(createdBody.woredaName).toBe('Dugda');
+    expect(createdBody.status).toBe('submitted');
   });
 });

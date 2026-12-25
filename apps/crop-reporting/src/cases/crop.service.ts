@@ -91,7 +91,10 @@ export class HttpIdentityClient implements IdentityClient {
       return cached.value;
     }
 
-    const baseUrl = this.config.get<string>('AUTH_URL', 'http://127.0.0.1:3001/v1');
+    const baseUrl = this.config.get<string>(
+      'AUTH_URL',
+      'http://127.0.0.1:3001/v1',
+    );
     const token = serviceTokenFor('crop-reporting', this.config);
     let res: Response;
     try {
@@ -110,7 +113,7 @@ export class HttpIdentityClient implements IdentityClient {
 
     const value = (await res.json()) as IdentityInfo;
     if (this.cache.size >= HttpIdentityClient.maxEntries) {
-      const oldestKey = this.cache.keys().next().value;
+      const [oldestKey] = this.cache.keys();
       if (oldestKey) this.cache.delete(oldestKey);
     }
     this.cache.set(userId, {
@@ -241,7 +244,9 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly repo: CropRepository,
     config: ConfigService,
-    @Optional() @Inject(IDENTITY_CLIENT) private readonly identity?: IdentityClient,
+    @Optional()
+    @Inject(IDENTITY_CLIENT)
+    private readonly identity?: IdentityClient,
     @Optional() @Inject(REPLY_CLIENT) private readonly replies?: ReplyClient,
     @Optional() @Inject(REVIEW_CLIENT) private readonly review?: ReviewClient,
     @Optional() @Inject(AI_CLIENT) private readonly ai?: AiClient,
@@ -309,7 +314,7 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     const items = await this.repo.listAssignedLocations(info.woredaIds);
     const dto: AssignedLocationsDto = { items };
     if (this.assignedLocationsCache.size >= 1000) {
-      const oldest = this.assignedLocationsCache.keys().next().value;
+      const [oldest] = this.assignedLocationsCache.keys();
       if (oldest) this.assignedLocationsCache.delete(oldest);
     }
     this.assignedLocationsCache.set(cacheKey, {
@@ -563,7 +568,10 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     } else if (opts.actorId) {
       if (this.identity) {
         const info = await this.identity.getUser(opts.actorId);
-        if (info.role === 'extension_worker' && !info.woredaIds.includes(meta.woredaId)) {
+        if (
+          info.role === 'extension_worker' &&
+          !info.woredaIds.includes(meta.woredaId)
+        ) {
           throw new NotFoundError();
         }
         if (info.role === 'farmer' && meta.farmerId !== opts.actorId) {

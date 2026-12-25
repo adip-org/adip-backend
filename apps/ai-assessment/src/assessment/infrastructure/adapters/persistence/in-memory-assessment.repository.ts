@@ -9,11 +9,11 @@ import type { AssessmentRecord } from '../../../domain/assessment.types';
 export class InMemoryAssessmentRepository implements AssessmentRepositoryPort {
   private readonly records = new Map<string, AssessmentRecord>();
 
-  async findByAttemptId(attemptId: string): Promise<AssessmentRecord | null> {
-    return this.records.get(attemptId) ?? null;
+  findByAttemptId(attemptId: string): Promise<AssessmentRecord | null> {
+    return Promise.resolve(this.records.get(attemptId) ?? null);
   }
 
-  async save(record: AssessmentRecord): Promise<AssessmentRecord> {
+  save(record: AssessmentRecord): Promise<AssessmentRecord> {
     const existing = this.records.get(record.attemptId);
     if (existing) {
       if (
@@ -21,11 +21,13 @@ export class InMemoryAssessmentRepository implements AssessmentRepositoryPort {
         existing.photoId !== record.photoId ||
         existing.cropId !== record.cropId
       ) {
-        throw new ConflictError('Attempt ID reused with different case metadata.');
+        return Promise.reject(
+          new ConflictError('Attempt ID reused with different case metadata.'),
+        );
       }
-      return existing;
+      return Promise.resolve(existing);
     }
     this.records.set(record.attemptId, record);
-    return record;
+    return Promise.resolve(record);
   }
 }

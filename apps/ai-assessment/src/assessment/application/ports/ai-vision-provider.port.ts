@@ -1,4 +1,7 @@
-import type { CropPhotoData, RawAiPrediction } from '../../domain/assessment.types';
+import type {
+  CropPhotoData,
+  RawAiPrediction,
+} from '../../domain/assessment.types';
 
 export const AI_VISION_PROVIDER = Symbol('AI_VISION_PROVIDER');
 

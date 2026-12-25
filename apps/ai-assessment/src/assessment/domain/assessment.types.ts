@@ -21,10 +21,7 @@ export interface CropPhotoData {
 }
 
 export type ProviderPredictionStatus =
-  | 'classified'
-  | 'uncertain'
-  | 'unsupported'
-  | 'failed';
+  'classified' | 'uncertain' | 'unsupported' | 'failed';
 
 export interface RawAiPrediction {
   status: ProviderPredictionStatus;

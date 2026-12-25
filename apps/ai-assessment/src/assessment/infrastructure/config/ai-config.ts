@@ -44,11 +44,7 @@ export function loadAiConfig(config: ConfigService): AiConfig {
 
   const timeoutRaw = (config.get<string>('AI_TIMEOUT_MS') ?? '').trim();
   const timeoutMs = Number(timeoutRaw);
-  if (
-    !Number.isInteger(timeoutMs) ||
-    timeoutMs < 1000 ||
-    timeoutMs > 120000
-  ) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 120000) {
     throw new Error(
       `Invalid AI_TIMEOUT_MS "${timeoutRaw}". Expected integer milliseconds between 1000 and 120000.`,
     );
@@ -59,7 +55,9 @@ export function loadAiConfig(config: ConfigService): AiConfig {
     throw new Error('Missing or empty AI_API_KEY environment variable.');
   }
 
-  const fallbackModelRaw = (config.get<string>('AI_FALLBACK_MODEL') ?? '').trim();
+  const fallbackModelRaw = (
+    config.get<string>('AI_FALLBACK_MODEL') ?? ''
+  ).trim();
   const fallbackModel = fallbackModelRaw || undefined;
 
   const baseUrlRaw = (config.get<string>('AI_BASE_URL') ?? '').trim();
@@ -67,7 +65,11 @@ export function loadAiConfig(config: ConfigService): AiConfig {
 
   const minConfRaw = (config.get<string>('AI_MIN_CONFIDENCE') ?? '').trim();
   const minConfidence = minConfRaw ? Number(minConfRaw) : 0.6;
-  if (!Number.isFinite(minConfidence) || minConfidence < 0 || minConfidence > 1) {
+  if (
+    !Number.isFinite(minConfidence) ||
+    minConfidence < 0 ||
+    minConfidence > 1
+  ) {
     throw new Error(
       `Invalid AI_MIN_CONFIDENCE "${minConfRaw}". Expected number between 0 and 1.`,
     );

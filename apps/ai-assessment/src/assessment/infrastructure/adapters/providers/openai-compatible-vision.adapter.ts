@@ -118,6 +118,10 @@ export class OpenAiCompatibleVisionAdapter implements AiVisionProviderPort {
       );
     }
 
-    return parseStructuredPrediction(content, this.providerName, this.modelName);
+    return parseStructuredPrediction(
+      content,
+      this.providerName,
+      this.modelName,
+    );
   }
 }

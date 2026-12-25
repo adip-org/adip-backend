@@ -32,14 +32,17 @@ describe('ai-assessment /v1/internal/assessments (e2e)', () => {
       .useValue(new DeterministicFakeVisionAdapter('test-model'))
       .overrideProvider(CROP_PHOTO_PORT)
       .useValue({
-        getAuthorizedPhoto: async () => ({
-          bytes: new Uint8Array(PNG_BYTES),
-          mimeType: 'image/png',
-        }),
+        getAuthorizedPhoto: () =>
+          Promise.resolve({
+            bytes: new Uint8Array(PNG_BYTES),
+            mimeType: 'image/png',
+          }),
       })
       .compile();
 
-    app = configureApp(moduleRef.createNestApplication());
+    app = configureApp(
+      moduleRef.createNestApplication(),
+    ) as INestApplication<App>;
     await app.init();
 
     const config = app.get(ConfigService);

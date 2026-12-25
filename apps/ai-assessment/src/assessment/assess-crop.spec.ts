@@ -10,7 +10,9 @@ import { GeminiVisionAdapter } from './infrastructure/adapters/providers/gemini-
 import { OpenAiCompatibleVisionAdapter } from './infrastructure/adapters/providers/openai-compatible-vision.adapter';
 import { loadAiConfig } from './infrastructure/config/ai-config';
 
-const SAMPLE_BYTES = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5, 6, 7]);
+const SAMPLE_BYTES = Uint8Array.from([
+  0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5, 6, 7,
+]);
 const ATTEMPT_ID = '00000000-0000-4000-8000-000000000091';
 const CASE_ID = '00000000-0000-4000-8000-000000000021';
 const PHOTO_ID = '00000000-0000-4000-8000-000000000051';
@@ -174,30 +176,37 @@ describe('GeminiVisionAdapter', () => {
     let capturedUrl = '';
     let capturedKeyHeader: string | null = null;
 
-    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      capturedUrl = String(input);
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      capturedUrl =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
       const headers = new Headers(init?.headers);
       capturedKeyHeader = headers.get('x-goog-api-key');
-      return new Response(
-        JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify({
-                      status: 'classified',
-                      label: 'Northern corn leaf blight',
-                      confidence: 0.91,
-                      reason: 'Elongated lesions on leaf.',
-                    }),
-                  },
-                ],
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        status: 'classified',
+                        label: 'Northern corn leaf blight',
+                        confidence: 0.91,
+                        reason: 'Elongated lesions on leaf.',
+                      }),
+                    },
+                  ],
+                },
               },
-            },
-          ],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
       );
     }) as typeof fetch;
 
@@ -226,9 +235,9 @@ describe('GeminiVisionAdapter', () => {
   });
 
   it('maps timeout and malformed JSON cleanly to failed', async () => {
-    global.fetch = jest.fn(async () => {
-      throw new DOMException('Timed out', 'TimeoutError');
-    }) as typeof fetch;
+    global.fetch = jest.fn(() =>
+      Promise.reject(new DOMException('Timed out', 'TimeoutError')),
+    ) as typeof fetch;
 
     const adapter = new GeminiVisionAdapter({
       apiKey: 'secret-test-key',
@@ -244,14 +253,16 @@ describe('GeminiVisionAdapter', () => {
     expect(timedOut.status).toBe('failed');
     expect(timedOut.reason).toContain('timed out');
 
-    global.fetch = jest.fn(async () => {
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: 'not-valid-json' }] } }],
-        }),
-        { status: 200 },
-      );
-    }) as typeof fetch;
+    global.fetch = jest.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'not-valid-json' }] } }],
+          }),
+          { status: 200 },
+        ),
+      ),
+    ) as typeof fetch;
 
     const malformed = await adapter.analyzeCropPhoto({
       caseId: CASE_ID,
@@ -263,32 +274,39 @@ describe('GeminiVisionAdapter', () => {
 
   it('falls back to configured fallbackModel when primary returns 503', async () => {
     const calledUrls: string[] = [];
-    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
+    global.fetch = jest.fn((input: RequestInfo | URL) => {
+      const url =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
       calledUrls.push(url);
       if (url.includes('gemini-3.8-flash')) {
-        return new Response('overloaded', { status: 503 });
+        return Promise.resolve(new Response('overloaded', { status: 503 }));
       }
-      return new Response(
-        JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  {
-                    text: JSON.stringify({
-                      status: 'classified',
-                      label: 'Tomato late blight',
-                      confidence: 0.9,
-                      reason: 'Dark lesions.',
-                    }),
-                  },
-                ],
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        status: 'classified',
+                        label: 'Tomato late blight',
+                        confidence: 0.9,
+                        reason: 'Dark lesions.',
+                      }),
+                    },
+                  ],
+                },
               },
-            },
-          ],
-        }),
-        { status: 200 },
+            ],
+          }),
+          { status: 200 },
+        ),
       );
     }) as typeof fetch;
 
