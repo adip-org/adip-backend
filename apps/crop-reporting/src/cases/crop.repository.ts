@@ -49,7 +49,9 @@ function encodeCursor(createdAt: Date, id: string): string {
   return Buffer.from(`${createdAt.toISOString()}|${id}`).toString('base64url');
 }
 
-function decodeCursor(cursor?: string): { createdAt: string; id: string } | null {
+function decodeCursor(
+  cursor?: string,
+): { createdAt: string; id: string } | null {
   if (!cursor) return null;
   try {
     const raw = Buffer.from(cursor, 'base64url').toString('utf8');
@@ -100,7 +102,9 @@ export class CropRepository {
     let where = "WHERE level = 'woreda'";
     if (cursor) {
       where += ' AND (name, id) > ($2, $3)';
-      const [name, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+      const [name, id] = Buffer.from(cursor, 'base64url')
+        .toString('utf8')
+        .split('|');
       params.push(name ?? '', id ?? '00000000-0000-0000-0000-000000000000');
     }
     const { rows } = await this.pool.query<{ id: string; name: string }>(
@@ -147,7 +151,9 @@ export class CropRepository {
     let where = '';
     if (cursor) {
       where = 'WHERE (name, id) > ($2, $3)';
-      const [name, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+      const [name, id] = Buffer.from(cursor, 'base64url')
+        .toString('utf8')
+        .split('|');
       params.push(name ?? '', id ?? '00000000-0000-0000-0000-000000000000');
     }
     const { rows } = await this.pool.query<{ id: string; name: string }>(
@@ -175,22 +181,25 @@ export class CropRepository {
   ): Promise<CaseDto> {
     const normalizedSymptoms = symptoms.trim();
     const reqHash = createHash('sha256')
-      .update(JSON.stringify({ cropId, woredaId, symptoms: normalizedSymptoms }))
+      .update(
+        JSON.stringify({ cropId, woredaId, symptoms: normalizedSymptoms }),
+      )
       .digest('hex');
 
     return withTransaction(this.pool, async (client) => {
-      const cropCheck = await client.query(
-        'SELECT 1 FROM crop_reporting.crops WHERE id = $1',
-        [cropId],
+      const refCheck = await client.query<{
+        crop_exists: boolean;
+        woreda_exists: boolean;
+      }>(
+        `SELECT
+           EXISTS(SELECT 1 FROM crop_reporting.crops WHERE id = $1) AS crop_exists,
+           EXISTS(SELECT 1 FROM auth.admin_areas WHERE id = $2 AND level = 'woreda') AS woreda_exists`,
+        [cropId, woredaId],
       );
-      if (!cropCheck.rowCount) {
+      if (!refCheck.rows[0]?.crop_exists) {
         throw new ValidationError({ cropId: ['Unknown crop.'] });
       }
-      const areaCheck = await client.query(
-        "SELECT 1 FROM auth.admin_areas WHERE id = $1 AND level = 'woreda'",
-        [woredaId],
-      );
-      if (!areaCheck.rowCount) {
+      if (!refCheck.rows[0]?.woreda_exists) {
         throw new ValidationError({ woredaId: ['Unknown woreda.'] });
       }
 
@@ -209,7 +218,9 @@ export class CropRepository {
         if (keyRes.rowCount) {
           const existing = keyRes.rows[0];
           if (existing.request_hash !== reqHash) {
-            throw new ConflictError('Idempotency key reused with different content.');
+            throw new ConflictError(
+              'Idempotency key reused with different content.',
+            );
           }
           if (existing.state === 'completed' && existing.response) {
             return existing.response;
@@ -232,9 +243,10 @@ export class CropRepository {
         [caseId, farmerId, woredaId, cropId, normalizedSymptoms],
       );
 
-      const created = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-        caseId,
-      ]);
+      const created = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1`,
+        [caseId],
+      );
       const dto = mapCaseRow(created.rows[0]);
 
       if (idempotencyKey) {
@@ -293,9 +305,10 @@ export class CropRepository {
         [caseId, nextCropId, nextWoredaId, nextSymptoms],
       );
 
-      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-        caseId,
-      ]);
+      const updated = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1`,
+        [caseId],
+      );
       return mapCaseRow(updated.rows[0]);
     });
   }
@@ -326,13 +339,20 @@ export class CropRepository {
     const last = slice.at(-1);
     return {
       items: slice.map(mapCaseRow),
-      nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : null,
+      nextCursor:
+        hasMore && last ? encodeCursor(last.created_at, last.id) : null,
     };
   }
 
   async listCasesScoped(
     woredaIds: string[],
-    opts: { from?: string; to?: string; status?: string; cursor?: string; limit?: number },
+    opts: {
+      from?: string;
+      to?: string;
+      status?: string;
+      cursor?: string;
+      limit?: number;
+    },
   ): Promise<CasePageDto> {
     if (!woredaIds.length) return { items: [], nextCursor: null };
     const safeLimit = Math.min(Math.max(opts.limit ?? 20, 1), 100);
@@ -371,7 +391,8 @@ export class CropRepository {
     const last = slice.at(-1);
     return {
       items: slice.map(mapCaseRow),
-      nextCursor: hasMore && last ? encodeCursor(last.created_at, last.id) : null,
+      nextCursor:
+        hasMore && last ? encodeCursor(last.created_at, last.id) : null,
     };
   }
 
@@ -384,10 +405,14 @@ export class CropRepository {
     return mapCaseRow(rows[0]);
   }
 
-  async getCaseInternal(caseId: string, woredaIds?: string[]): Promise<CaseDto> {
-    const { rows } = await this.pool.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-      caseId,
-    ]);
+  async getCaseInternal(
+    caseId: string,
+    woredaIds?: string[],
+  ): Promise<CaseDto> {
+    const { rows } = await this.pool.query<CaseRow>(
+      `${CASE_SELECT} WHERE c.id = $1`,
+      [caseId],
+    );
     if (!rows.length) throw new NotFoundError();
     const row = rows[0];
     if (woredaIds && !woredaIds.includes(row.woreda_id)) {
@@ -428,7 +453,9 @@ export class CropRepository {
       if (keyRes.rowCount) {
         const existing = keyRes.rows[0];
         if (existing.request_hash !== reqHash) {
-          throw new ConflictError('Idempotency key reused with different photo.');
+          throw new ConflictError(
+            'Idempotency key reused with different photo.',
+          );
         }
         if (existing.state === 'completed' && existing.response) {
           return existing.response;
@@ -481,9 +508,10 @@ export class CropRepository {
         ],
       );
 
-      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-        caseId,
-      ]);
+      const updated = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1`,
+        [caseId],
+      );
       const dto = mapCaseRow(updated.rows[0]);
 
       await client.query(
@@ -598,9 +626,10 @@ export class CropRepository {
         }
       }
 
-      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-        caseId,
-      ]);
+      const updated = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1`,
+        [caseId],
+      );
       const dto = mapCaseRow(updated.rows[0]);
       await client.query(
         `INSERT INTO crop_reporting.mutation_keys
@@ -671,9 +700,10 @@ export class CropRepository {
          WHERE case_id = $1 AND kind = 'referral' AND state IN ('queued', 'leased')`,
         [caseId],
       );
-      const updated = await client.query<CaseRow>(`${CASE_SELECT} WHERE c.id = $1`, [
-        caseId,
-      ]);
+      const updated = await client.query<CaseRow>(
+        `${CASE_SELECT} WHERE c.id = $1`,
+        [caseId],
+      );
       if (!updated.rowCount) throw new NotFoundError();
       const dto = mapCaseRow(updated.rows[0]);
       await client.query(
@@ -701,7 +731,10 @@ export class CropRepository {
         'SELECT id, farmer_id FROM crop_reporting.cases WHERE id = $1 FOR UPDATE',
         [event.caseId],
       );
-      if (!caseRes.rowCount || caseRes.rows[0].farmer_id !== event.recipientId) {
+      if (
+        !caseRes.rowCount ||
+        caseRes.rows[0].farmer_id !== event.recipientId
+      ) {
         throw new NotFoundError();
       }
 
@@ -717,6 +750,200 @@ export class CropRepository {
       await client.query(
         'INSERT INTO crop_reporting.processed_events (event_id) VALUES ($1)',
         [event.eventId],
+      );
+    });
+  }
+
+  async claimAssessmentJobs(
+    limit = 5,
+    caseId?: string,
+  ): Promise<
+    Array<{
+      id: string;
+      attemptId: string;
+      caseId: string;
+      photoId: string;
+      cropId: string;
+    }>
+  > {
+    return withTransaction(this.pool, async (client) => {
+      const params: unknown[] = [Math.min(Math.max(limit, 1), 20)];
+      const caseFilter = caseId ? 'AND j.case_id = $2' : '';
+      if (caseId) params.push(caseId);
+
+      const { rows } = await client.query<{
+        id: string;
+        attempt_id: string;
+        case_id: string;
+        payload: {
+          attemptId: string;
+          caseId: string;
+          photoId: string;
+          cropId: string;
+        };
+      }>(
+        `WITH due AS (
+           SELECT j.id
+           FROM crop_reporting.jobs j
+           WHERE j.kind = 'assessment'
+             AND (
+               (j.state = 'queued' AND j.next_at <= now())
+               OR (j.state = 'leased' AND j.lease_until < now())
+             )
+             ${caseFilter}
+           ORDER BY j.next_at ASC
+           LIMIT $1
+           FOR UPDATE OF j SKIP LOCKED
+         )
+         UPDATE crop_reporting.jobs j
+         SET state = 'leased',
+             lease_until = now() + interval '60 seconds'
+         FROM due
+         WHERE j.id = due.id
+         RETURNING j.id, j.attempt_id, j.case_id, j.payload`,
+        params,
+      );
+
+      return rows.map((r) => ({
+        id: r.id,
+        attemptId: r.payload?.attemptId ?? r.attempt_id,
+        caseId: r.payload?.caseId ?? r.case_id,
+        photoId: r.payload.photoId,
+        cropId: r.payload.cropId,
+      }));
+    });
+  }
+
+  async requeueAssessmentJob(jobId: string, errorCode: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE crop_reporting.jobs
+       SET state = 'queued',
+           attempts = attempts + 1,
+           lease_until = NULL,
+           last_error_code = $2,
+           next_at = now() + (LEAST(60, 5 * POWER(2, LEAST(attempts, 4))) * interval '1 second')
+       WHERE id = $1`,
+      [jobId, errorCode],
+    );
+  }
+
+  async completeAssessmentJob(
+    jobId: string,
+    caseId: string,
+    assessment: AssessmentDto,
+  ): Promise<{
+    shouldRefer: boolean;
+    referralTarget: {
+      caseId: string;
+      farmerId: string;
+      woredaId: string;
+      reason: string;
+    } | null;
+  }> {
+    return withTransaction(this.pool, async (client) => {
+      await client.query(
+        `UPDATE crop_reporting.jobs
+         SET state = 'completed',
+             lease_until = NULL,
+             last_error_code = NULL
+         WHERE id = $1`,
+        [jobId],
+      );
+
+      const caseRes = await client.query<{
+        status: string;
+        farmer_id: string;
+        woreda_id: string;
+      }>(
+        `SELECT status, farmer_id, woreda_id
+         FROM crop_reporting.cases
+         WHERE id = $1
+         FOR UPDATE`,
+        [caseId],
+      );
+      if (!caseRes.rowCount) {
+        return { shouldRefer: false, referralTarget: null };
+      }
+
+      const row = caseRes.rows[0];
+      const alreadyReferredOrAnswered =
+        row.status === 'referred' || row.status === 'answered';
+
+      if (assessment.outcome === 'successful') {
+        await client.query(
+          `UPDATE crop_reporting.cases
+           SET assessment_snapshot = $2::jsonb,
+               status = CASE WHEN status IN ('referred', 'answered') THEN status ELSE 'assessed' END
+           WHERE id = $1`,
+          [caseId, JSON.stringify(assessment)],
+        );
+        return { shouldRefer: false, referralTarget: null };
+      }
+
+      await client.query(
+        `UPDATE crop_reporting.cases
+         SET assessment_snapshot = $2::jsonb,
+             referral_pending = CASE WHEN status IN ('referred', 'answered') THEN referral_pending ELSE true END
+         WHERE id = $1`,
+        [caseId, JSON.stringify(assessment)],
+      );
+
+      if (alreadyReferredOrAnswered) {
+        return { shouldRefer: false, referralTarget: null };
+      }
+
+      const reason = `ai_${assessment.outcome}`;
+      const existingRefJob = await client.query(
+        `SELECT 1 FROM crop_reporting.jobs
+         WHERE case_id = $1 AND kind = 'referral' AND state IN ('queued', 'leased', 'completed')`,
+        [caseId],
+      );
+      if (!existingRefJob.rowCount) {
+        await client.query(
+          `INSERT INTO crop_reporting.jobs
+             (id, case_id, kind, attempt_id, payload, state)
+           VALUES ($1, $2, 'referral', $3, $4::jsonb, 'queued')`,
+          [
+            randomUUID(),
+            caseId,
+            randomUUID(),
+            JSON.stringify({
+              caseId,
+              farmerId: row.farmer_id,
+              woredaId: row.woreda_id,
+              reason,
+            }),
+          ],
+        );
+      }
+
+      return {
+        shouldRefer: true,
+        referralTarget: {
+          caseId,
+          farmerId: row.farmer_id,
+          woredaId: row.woreda_id,
+          reason,
+        },
+      };
+    });
+  }
+
+  async markAutoReferralAccepted(caseId: string): Promise<void> {
+    await withTransaction(this.pool, async (client) => {
+      await client.query(
+        `UPDATE crop_reporting.cases
+         SET status = CASE WHEN status = 'answered' THEN status ELSE 'referred' END,
+             referral_pending = false,
+             referred_at = COALESCE(referred_at, now())
+         WHERE id = $1`,
+        [caseId],
+      );
+      await client.query(
+        `UPDATE crop_reporting.jobs
+         SET state = 'completed'
+         WHERE case_id = $1 AND kind = 'referral' AND state IN ('queued', 'leased')`,
+        [caseId],
       );
     });
   }

@@ -33,7 +33,9 @@ export class ReplyInputDto {
   action!: 'advise' | 'request_clearer_photo';
 
   @ApiProperty({ minLength: 1, maxLength: 4000 })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MinLength(1)
   @MaxLength(4000)

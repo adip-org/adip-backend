@@ -8,7 +8,9 @@ import {
 import { CropController } from './cases/crop.controller';
 import { CropRepository } from './cases/crop.repository';
 import {
+  AI_CLIENT,
   CropService,
+  HttpAiClient,
   HttpIdentityClient,
   HttpReplyClient,
   HttpReviewClient,
@@ -37,6 +39,7 @@ import { InternalCropController } from './cases/internal-crop.controller';
     { provide: IDENTITY_CLIENT, useClass: HttpIdentityClient },
     { provide: REPLY_CLIENT, useClass: HttpReplyClient },
     { provide: REVIEW_CLIENT, useClass: HttpReviewClient },
+    { provide: AI_CLIENT, useClass: HttpAiClient },
   ],
 })
 export class CropReportingModule {}

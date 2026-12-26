@@ -1,7 +1,12 @@
 import { ConfigService } from '@nestjs/config';
 import { ForbiddenError, NotFoundError, ValidationError } from '@app/common';
 import { CropRepository } from './crop.repository';
-import { CropService, IdentityClient, type ReviewClient } from './crop.service';
+import {
+  CropService,
+  IdentityClient,
+  type AiClient,
+  type ReviewClient,
+} from './crop.service';
 import { validatePhotoBuffer } from './photo-storage';
 
 // Valid 1x1 PNG buffer
@@ -28,7 +33,9 @@ describe('validatePhotoBuffer', () => {
 
   it('rejects buffers over 5 MiB with 413', () => {
     const big = Buffer.alloc(5 * 1024 * 1024 + 1, 0);
-    expect(() => validatePhotoBuffer(big)).toThrow('Photo exceeds 5 MiB limit.');
+    expect(() => validatePhotoBuffer(big)).toThrow(
+      'Photo exceeds 5 MiB limit.',
+    );
   });
 });
 
@@ -43,29 +50,31 @@ describe('CropService', () => {
   const caseId = '00000000-0000-4000-8000-000000000021';
 
   const makeService = () => {
+    const listAssignedLocations = jest.fn().mockResolvedValue([
+      {
+        regionId: '00000000-0000-4000-8000-000000000091',
+        regionName: 'Oromia',
+        zoneId: '00000000-0000-4000-8000-000000000092',
+        zoneName: 'East Shewa',
+        woredaId: woredaA,
+        woredaName: "Ada'a",
+      },
+    ]);
+    const createCase = jest.fn().mockResolvedValue({
+      id: caseId,
+      cropName: 'Maize',
+      symptoms: 'Leaf spots',
+      status: 'submitted',
+      photoId: null,
+      referralPending: false,
+      assessment: null,
+      workerReply: null,
+      createdAt: '2026-12-09T09:00:00.000Z',
+      referredAt: null,
+    });
     const repo = {
-      listAssignedLocations: jest.fn().mockResolvedValue([
-        {
-          regionId: '00000000-0000-4000-8000-000000000091',
-          regionName: 'Oromia',
-          zoneId: '00000000-0000-4000-8000-000000000092',
-          zoneName: 'East Shewa',
-          woredaId: woredaA,
-          woredaName: "Ada'a",
-        },
-      ]),
-      createCase: jest.fn().mockResolvedValue({
-        id: caseId,
-        cropName: 'Maize',
-        symptoms: 'Leaf spots',
-        status: 'submitted',
-        photoId: null,
-        referralPending: false,
-        assessment: null,
-        workerReply: null,
-        createdAt: '2026-12-09T09:00:00.000Z',
-        referredAt: null,
-      }),
+      listAssignedLocations,
+      createCase,
       updateCase: jest.fn(),
       getPhotoMeta: jest.fn().mockResolvedValue({
         id: 'photo-1',
@@ -86,8 +95,14 @@ describe('CropService', () => {
       }),
     };
 
-    const config = new ConfigService({ PHOTO_STORAGE_DIR: './tmp-photos-test' });
-    return { service: new CropService(repo, config, identity), repo };
+    const config = new ConfigService({
+      PHOTO_STORAGE_DIR: './tmp-photos-test',
+    });
+    return {
+      service: new CropService(repo, config, identity),
+      repo,
+      spies: { listAssignedLocations, createCase },
+    };
   };
 
   it('rejects creating a case in an unpermitted woreda', async () => {
@@ -102,7 +117,7 @@ describe('CropService', () => {
   });
 
   it('creates a case in a permitted woreda with optional symptoms', async () => {
-    const { service, repo } = makeService();
+    const { service, spies } = makeService();
     const res = await service.createCase(
       farmerUser,
       {
@@ -112,7 +127,7 @@ describe('CropService', () => {
       'idem-1',
     );
     expect(res.id).toBe(caseId);
-    expect(repo.createCase).toHaveBeenCalledWith(
+    expect(spies.createCase).toHaveBeenCalledWith(
       farmerUser.id,
       cropMaize,
       woredaA,
@@ -132,9 +147,9 @@ describe('CropService', () => {
   });
 
   it('returns assigned hierarchical locations for the authenticated user', async () => {
-    const { service, repo } = makeService();
+    const { service, spies } = makeService();
     const res = await service.getAssignedLocations(farmerUser);
-    expect(repo.listAssignedLocations).toHaveBeenCalledWith([woredaA]);
+    expect(spies.listAssignedLocations).toHaveBeenCalledWith([woredaA]);
     expect(res.items).toHaveLength(1);
     expect(res.items[0]).toMatchObject({
       regionName: 'Oromia',
@@ -189,7 +204,8 @@ describe('CropService', () => {
         woredaId: woredaA,
         reason: 'farmer_requested',
       });
-    (repo.markReferralAccepted as unknown as jest.Mock) = jest.fn();
+    const markReferralAccepted = jest.fn();
+    (repo.markReferralAccepted as unknown as jest.Mock) = markReferralAccepted;
     const review: ReviewClient = {
       createReferral: jest.fn().mockRejectedValue(new Error('down')),
     };
@@ -202,7 +218,7 @@ describe('CropService', () => {
     );
     const res = await service.referCase(caseId, farmerUser, 'key-1');
     expect(res.referralPending).toBe(true);
-    expect(repo.markReferralAccepted).not.toHaveBeenCalled();
+    expect(markReferralAccepted).not.toHaveBeenCalled();
   });
 
   it('clears the pending flag when expert-review accepts the referral', async () => {
@@ -245,6 +261,83 @@ describe('CropService', () => {
     const res = await service.referCase(caseId, farmerUser, 'key-1');
     expect(res.referralPending).toBe(false);
     expect(res.status).toBe('referred');
+  });
+
+  it('dispatches pending assessment jobs, triggers auto-referral when uncertain, and requeues when AI is down', async () => {
+    const { repo } = makeService();
+    const job = {
+      id: 'job-1',
+      attemptId: 'att-1',
+      caseId,
+      photoId: 'photo-1',
+      cropId: cropMaize,
+    };
+    (
+      repo as unknown as { claimAssessmentJobs: jest.Mock }
+    ).claimAssessmentJobs = jest.fn().mockResolvedValue([job]);
+    (
+      repo as unknown as { completeAssessmentJob: jest.Mock }
+    ).completeAssessmentJob = jest.fn().mockResolvedValue({
+      shouldRefer: true,
+      referralTarget: {
+        caseId,
+        farmerId: farmerUser.id,
+        woredaId: woredaA,
+        reason: 'ai_uncertain',
+      },
+    });
+    (
+      repo as unknown as { markAutoReferralAccepted: jest.Mock }
+    ).markAutoReferralAccepted = jest.fn().mockResolvedValue(undefined);
+    const requeueAssessmentJob = jest.fn().mockResolvedValue(undefined);
+    (
+      repo as unknown as { requeueAssessmentJob: jest.Mock }
+    ).requeueAssessmentJob = requeueAssessmentJob;
+
+    const createReferral = jest.fn().mockResolvedValue({ id: 'ref-1', caseId });
+    const review: ReviewClient = { createReferral };
+    const assess = jest.fn().mockResolvedValue({
+      outcome: 'uncertain',
+      label: null,
+      confidence: 0.4,
+      reason: 'Unclear photo.',
+    });
+    const ai: AiClient = { assess };
+
+    const service = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      review,
+      ai,
+    );
+    const count = await service.processPendingAssessments(caseId);
+    expect(count).toBe(1);
+    expect(assess).toHaveBeenCalledWith({
+      attemptId: 'att-1',
+      caseId,
+      photoId: 'photo-1',
+      cropId: cropMaize,
+    });
+    expect(createReferral).toHaveBeenCalled();
+
+    const failingAi: AiClient = {
+      assess: jest.fn().mockRejectedValue(new Error('down')),
+    };
+    const retryService = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      review,
+      failingAi,
+    );
+    await retryService.processPendingAssessments(caseId);
+    expect(requeueAssessmentJob).toHaveBeenCalledWith(
+      'job-1',
+      'AI_UNAVAILABLE',
+    );
   });
 
   it('denies another farmer accessing photo metadata', async () => {

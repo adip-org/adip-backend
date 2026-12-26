@@ -9,7 +9,12 @@ import { rmSync } from 'node:fs';
 import { configureApp, PG_POOL } from '@app/common';
 import type { Pool } from 'pg';
 import { CropReportingModule } from '../src/crop-reporting.module';
-import { IDENTITY_CLIENT, REVIEW_CLIENT, type IdentityClient, type ReviewClient } from '../src/cases/crop.service';
+import {
+  IDENTITY_CLIENT,
+  REVIEW_CLIENT,
+  type IdentityClient,
+  type ReviewClient,
+} from '../src/cases/crop.service';
 
 const VALID_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -30,13 +35,20 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
   const farmerBId = '00000000-0000-4000-8000-000000000002';
   const workerId = '00000000-0000-4000-8000-000000000003';
 
+  const testPhotoDir = './data/photos-e2e-test';
+  let originalPhotoDir: string | undefined;
+
   beforeAll(async () => {
+    originalPhotoDir = process.env.PHOTO_STORAGE_DIR;
+    process.env.PHOTO_STORAGE_DIR = testPhotoDir;
+
     const stubIdentity: IdentityClient = {
-      getUser: async (userId: string) => ({
-        id: userId,
-        role: userId === workerId ? 'extension_worker' : 'farmer',
-        woredaIds: [woredaAId],
-      }),
+      getUser: (userId: string) =>
+        Promise.resolve({
+          id: userId,
+          role: userId === workerId ? 'extension_worker' : 'farmer',
+          woredaIds: [woredaAId],
+        }),
     };
 
     const reviewDown: ReviewClient = {
@@ -52,7 +64,9 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .useValue(reviewDown)
       .compile();
 
-    app = configureApp(moduleRef.createNestApplication());
+    app = configureApp(
+      moduleRef.createNestApplication(),
+    ) as INestApplication<App>;
     await app.init();
 
     pool = app.get<Pool>(PG_POOL);
@@ -90,15 +104,24 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
 
   afterAll(async () => {
     for (const id of createdCaseIds) {
-      await pool.query('DELETE FROM crop_reporting.jobs WHERE case_id = $1', [id]);
-      await pool.query('DELETE FROM crop_reporting.photos WHERE case_id = $1', [id]);
+      await pool.query('DELETE FROM crop_reporting.jobs WHERE case_id = $1', [
+        id,
+      ]);
+      await pool.query('DELETE FROM crop_reporting.photos WHERE case_id = $1', [
+        id,
+      ]);
       await pool.query('DELETE FROM crop_reporting.cases WHERE id = $1', [id]);
     }
     await pool.query(
-      "DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)",
+      'DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)',
       [farmerAId, farmerBId],
     );
-    rmSync('./data/photos', { recursive: true, force: true });
+    if (originalPhotoDir === undefined) {
+      delete process.env.PHOTO_STORAGE_DIR;
+    } else {
+      process.env.PHOTO_STORAGE_DIR = originalPhotoDir;
+    }
+    rmSync(testPhotoDir, { recursive: true, force: true });
     await app.close();
   });
 
@@ -117,13 +140,15 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .get('/v1/crops')
       .set('Authorization', `Bearer ${farmerAToken}`)
       .expect(200);
-    expect(cropsRes.body.items.length).toBeGreaterThan(0);
+    const cropsBody = cropsRes.body as { items: unknown[] };
+    expect(cropsBody.items.length).toBeGreaterThan(0);
 
     const areasRes = await request(app.getHttpServer())
       .get('/v1/admin-areas')
       .set('Authorization', `Bearer ${farmerAToken}`)
       .expect(200);
-    expect(areasRes.body.items.length).toBeGreaterThan(0);
+    const areasBody = areasRes.body as { items: unknown[] };
+    expect(areasBody.items.length).toBeGreaterThan(0);
 
     // 2. Invalid input -> 400
     await request(app.getHttpServer())
@@ -140,10 +165,15 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .set('Idempotency-Key', createKey)
       .send({ cropId, woredaId: woredaAId })
       .expect(201);
-    const caseId = createRes.body.id as string;
+    const createBody = createRes.body as {
+      id: string;
+      status: string;
+      symptoms: string;
+    };
+    const caseId = createBody.id;
     createdCaseIds.push(caseId);
-    expect(createRes.body.status).toBe('submitted');
-    expect(createRes.body.symptoms).toBe('');
+    expect(createBody.status).toBe('submitted');
+    expect(createBody.symptoms).toBe('');
 
     // Duplicate POST with same Idempotency-Key returns same case
     const replayRes = await request(app.getHttpServer())
@@ -152,7 +182,7 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .set('Idempotency-Key', createKey)
       .send({ cropId, woredaId: woredaAId })
       .expect(201);
-    expect(replayRes.body.id).toBe(caseId);
+    expect((replayRes.body as { id: string }).id).toBe(caseId);
 
     // Reused Idempotency-Key with different payload -> 409
     await request(app.getHttpServer())
@@ -168,7 +198,9 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .set('Authorization', `Bearer ${farmerAToken}`)
       .send({ symptoms: 'Updated leaf spots' })
       .expect(200);
-    expect(patchRes.body.symptoms).toBe('Updated leaf spots');
+    expect((patchRes.body as { symptoms: string }).symptoms).toBe(
+      'Updated leaf spots',
+    );
 
     // 5. Invalid media -> 415; valid PNG -> 200
     await request(app.getHttpServer())
@@ -185,7 +217,7 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .set('Idempotency-Key', photoKey)
       .attach('photo', VALID_PNG, 'leaf.png')
       .expect(200);
-    const photoId = photoRes.body.photoId as string;
+    const photoId = (photoRes.body as { photoId: string }).photoId;
     expect(photoId).toBeTruthy();
 
     // 6. Protected photo retrieval & Farmer B isolation (404)
@@ -205,6 +237,8 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .set('Authorization', `Bearer ${farmerAToken}`)
       .set('Idempotency-Key', randomUUID())
       .expect(200);
-    expect(referRes.body.referralPending).toBe(true);
+    expect(
+      (referRes.body as { referralPending: boolean }).referralPending,
+    ).toBe(true);
   });
 });

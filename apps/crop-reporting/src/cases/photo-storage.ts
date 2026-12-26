@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { AppError } from '@app/common';
+import { AppError, NotFoundError } from '@app/common';
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MiB
 export const MAX_PHOTO_EDGE_PX = 1600;
@@ -37,7 +37,11 @@ function parseJpegDimensions(buf: Buffer): { width: number; height: number } {
     const marker = buf[offset + 1];
     offset += 2;
     // Standalone markers without length
-    if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+    if (
+      marker === 0xd8 ||
+      marker === 0xd9 ||
+      (marker >= 0xd0 && marker <= 0xd7)
+    ) {
       continue;
     }
     if (offset + 2 > buf.length) break;
@@ -87,7 +91,12 @@ export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
   let mime: 'image/jpeg' | 'image/png';
   let dims: { width: number; height: number };
 
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+  if (
+    buf.length >= 3 &&
+    buf[0] === 0xff &&
+    buf[1] === 0xd8 &&
+    buf[2] === 0xff
+  ) {
     mime = 'image/jpeg';
     dims = parseJpegDimensions(buf);
   } else if (
@@ -150,5 +159,12 @@ export async function readPhotoFile(
   storageDir: string,
   storageKey: string,
 ): Promise<Buffer> {
-  return readFile(join(storageDir, storageKey));
+  try {
+    return await readFile(join(storageDir, storageKey));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      throw new NotFoundError();
+    }
+    throw err;
+  }
 }
