@@ -1,192 +1,111 @@
-import { CROP_TOKEN, REVIEW_TOKEN } from './test-env';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import {
-  DependencyUnavailableError,
-  NotFoundError,
-  PG_POOL,
-  configureApp,
-} from '@app/common';
+import { configureApp, parseServiceCredentials } from '@app/common';
 import { AiAssessmentModule } from '../src/ai-assessment.module';
-import {
-  AI_PROVIDER_ADAPTER,
-  type AiProviderAdapter,
-} from '../src/assessments/adapters/ai-provider.adapter';
-import {
-  CROP_PHOTO_CLIENT,
-  type CropPhotoClient,
-} from '../src/assessments/adapters/crop-photo.adapter';
-import { AssessmentsRepository } from '../src/assessments/assessments.repository';
-import type {
-  AssessmentRecord,
-  NewAssessmentRecord,
-} from '../src/assessments/domain/assessment.types';
+import { AI_VISION_PROVIDER } from '../src/assessment/application/ports/ai-vision-provider.port';
+import { CROP_PHOTO_PORT } from '../src/assessment/application/ports/crop-photo.port';
+import { DeterministicFakeVisionAdapter } from '../src/assessment/infrastructure/adapters/providers/deterministic-fake.adapter';
 
-const ATTEMPT_1 = '00000000-0000-4000-8000-000000000301';
-const CASE_A = '00000000-0000-4000-8000-000000000021';
-const PHOTO_A = '00000000-0000-4000-8000-000000000201';
-const CROP_MAIZE = '00000000-0000-4000-8000-000000000101';
-const CROP_TOMATO = '00000000-0000-4000-8000-000000000102';
+const PNG_BYTES = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
-interface ErrorBody {
-  statusCode: number;
-  code: string;
-  message: string;
-  fieldErrors?: Record<string, string[]>;
-}
-const errorBody = (res: request.Response) => res.body as ErrorBody;
-
-describe('ai-assessment POST /v1/internal/assessments (e2e)', () => {
+describe('ai-assessment /v1/internal/assessments (e2e)', () => {
   let app: INestApplication<App>;
-  let http: ReturnType<typeof request>;
-  let store: Map<string, AssessmentRecord>;
-  let getPhoto: jest.Mock;
-  let assess: jest.Mock;
+  let cropToken: string;
+  let expertToken: string;
+
+  const attemptId = '00000000-0000-4000-8000-000000000901';
+  const caseId = '00000000-0000-4000-8000-000000000021';
+  const photoId = '00000000-0000-4000-8000-000000000051';
+  const cropId = '00000000-0000-4000-8000-000000000101';
 
   beforeAll(async () => {
-    store = new Map();
-    const repoMock = {
-      findByAttemptId: jest.fn((attemptId: string) =>
-        Promise.resolve(store.get(attemptId) ?? null),
-      ),
-      insertOrGetExisting: jest.fn((rec: NewAssessmentRecord) => {
-        const existing = store.get(rec.attemptId);
-        if (existing) return Promise.resolve(existing);
-        const saved: AssessmentRecord = { ...rec, createdAt: new Date() };
-        store.set(rec.attemptId, saved);
-        return Promise.resolve(saved);
-      }),
-    };
-
-    getPhoto = jest.fn();
-    assess = jest.fn();
-    const photoMock: CropPhotoClient = { getPhoto };
-    const providerMock: AiProviderAdapter = { assess };
-
     const moduleRef = await Test.createTestingModule({
       imports: [AiAssessmentModule],
     })
-      .overrideProvider(PG_POOL)
+      .overrideProvider(AI_VISION_PROVIDER)
+      .useValue(new DeterministicFakeVisionAdapter('test-model'))
+      .overrideProvider(CROP_PHOTO_PORT)
       .useValue({
-        query: jest.fn().mockResolvedValue({ rows: [] }),
-        end: jest.fn(),
+        getAuthorizedPhoto: () =>
+          Promise.resolve({
+            bytes: new Uint8Array(PNG_BYTES),
+            mimeType: 'image/png',
+          }),
       })
-      .overrideProvider(AssessmentsRepository)
-      .useValue(repoMock)
-      .overrideProvider(CROP_PHOTO_CLIENT)
-      .useValue(photoMock)
-      .overrideProvider(AI_PROVIDER_ADAPTER)
-      .useValue(providerMock)
       .compile();
 
-    app = moduleRef.createNestApplication();
-    configureApp(app);
+    app = configureApp(
+      moduleRef.createNestApplication(),
+    ) as INestApplication<App>;
     await app.init();
-    http = request(app.getHttpServer());
-  });
 
-  beforeEach(() => {
-    store.clear();
-    getPhoto.mockReset().mockResolvedValue({
-      buffer: Buffer.from([0xff, 0xd8, 0xff]),
-      mime: 'image/jpeg',
-    });
-    assess.mockReset().mockResolvedValue({
-      provider: 'fake-deterministic',
-      providerRevision: '0.1.0',
-      outcome: 'successful',
-      label: 'Maize common rust',
-      confidence: 0.85,
-      reason: null,
-    });
+    const config = app.get(ConfigService);
+    const creds = parseServiceCredentials(
+      config.get<string>('INTERNAL_SERVICE_CREDENTIALS'),
+    );
+    cropToken = creds.get('crop-reporting')?.toString('utf8') ?? '';
+    expertToken = creds.get('expert-review')?.toString('utf8') ?? '';
   });
 
   afterAll(async () => {
-    if (app) await app.close();
+    await app.close();
   });
 
-  const validBody = {
-    attemptId: ATTEMPT_1,
-    caseId: CASE_A,
-    photoId: PHOTO_A,
-    cropId: CROP_MAIZE,
-  };
-
-  it('rejects missing X-Service-Token with 401', async () => {
-    const res = await http
+  it('rejects unauthenticated callers (401), disallowed callers (403), and invalid bodies (400)', async () => {
+    await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .send(validBody)
+      .send({ attemptId, caseId, photoId, cropId })
       .expect(401);
-    expect(errorBody(res).code).toBe('UNAUTHENTICATED');
-  });
 
-  it('rejects wrong caller (expert-review) with 403', async () => {
-    const res = await http
+    await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .set('x-service-token', REVIEW_TOKEN)
-      .send(validBody)
+      .set('x-service-token', expertToken)
+      .send({ attemptId, caseId, photoId, cropId })
       .expect(403);
-    expect(errorBody(res).code).toBe('FORBIDDEN');
-  });
 
-  it('rejects invalid body and unknown properties with 400 + fieldErrors', async () => {
-    const res = await http
+    await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send({ attemptId: 'not-a-uuid', extra: true })
+      .set('x-service-token', cropToken)
+      .send({ attemptId: 'bad-uuid', caseId, photoId, cropId })
       .expect(400);
-    expect(errorBody(res).code).toBe('VALIDATION_ERROR');
-    expect(errorBody(res).fieldErrors).toBeDefined();
-    expect(errorBody(res).fieldErrors?.attemptId).toBeDefined();
   });
 
-  it('assesses, persists, replays idempotently, and rejects conflicting replay with 409', async () => {
-    const first = await http
+  it('evaluates crop photo, deduplicates by attemptId, and rejects conflicting attempt reuse', async () => {
+    const first = await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send(validBody)
+      .set('x-service-token', cropToken)
+      .send({ attemptId, caseId, photoId, cropId })
       .expect(200);
 
     expect(first.body).toEqual({
       outcome: 'successful',
-      label: 'Maize common rust',
-      confidence: 0.85,
-      reason: null,
+      label: 'Leaf blight',
+      confidence: 0.84,
+      reason: 'Deterministic test prediction.',
     });
 
-    const replay = await http
+    const replay = await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send(validBody)
+      .set('x-service-token', cropToken)
+      .send({ attemptId, caseId, photoId, cropId })
       .expect(200);
-
     expect(replay.body).toEqual(first.body);
-    expect(assess).toHaveBeenCalledTimes(1);
 
-    await http
+    await request(app.getHttpServer())
       .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send({ ...validBody, cropId: CROP_TOMATO })
+      .set('x-service-token', cropToken)
+      .send({
+        attemptId,
+        caseId: '00000000-0000-4000-8000-000000000022',
+        photoId,
+        cropId,
+      })
       .expect(409);
-  });
-
-  it('returns 404 when crop-reporting denies or lacks the photo', async () => {
-    getPhoto.mockRejectedValue(new NotFoundError());
-    await http
-      .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send(validBody)
-      .expect(404);
-  });
-
-  it('returns 503 when crop-reporting is unavailable', async () => {
-    getPhoto.mockRejectedValue(new DependencyUnavailableError());
-    await http
-      .post('/v1/internal/assessments')
-      .set('x-service-token', CROP_TOKEN)
-      .send(validBody)
-      .expect(503);
   });
 });

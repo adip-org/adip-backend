@@ -23,6 +23,6 @@ describe('expert-review /health', () => {
     await request(app.getHttpServer())
       .get('/health')
       .expect(200)
-      .expect({ status: 'ok', service: 'expert-review' });
+      .expect({ status: 'ok', service: 'expert-review', database: 'ok' });
   });
 });

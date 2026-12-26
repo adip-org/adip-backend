@@ -1,4 +1,10 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Optional,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import {
@@ -10,6 +16,7 @@ import {
 } from '@app/common';
 import { CropRepository } from './crop.repository';
 import {
+  AssessmentDto,
   AssignedLocationsDto,
   CaseDto,
   CaseInputDto,
@@ -27,6 +34,19 @@ import {
 
 export const IDENTITY_CLIENT = Symbol('IDENTITY_CLIENT');
 export const REPLY_CLIENT = Symbol('REPLY_CLIENT');
+export const REVIEW_CLIENT = Symbol('REVIEW_CLIENT');
+export const AI_CLIENT = Symbol('AI_CLIENT');
+
+export interface AssessmentDispatchPayload {
+  attemptId: string;
+  caseId: string;
+  photoId: string;
+  cropId: string;
+}
+
+export interface AiClient {
+  assess(payload: AssessmentDispatchPayload): Promise<AssessmentDto>;
+}
 
 export interface IdentityInfo {
   id: string;
@@ -42,12 +62,39 @@ export interface ReplyClient {
   getReply(replyId: string): Promise<ReplyDto>;
 }
 
+export interface ReviewReferral {
+  caseId: string;
+  farmerId: string;
+  woredaId: string;
+  reason: string;
+}
+
+export interface ReviewClient {
+  createReferral(body: ReviewReferral): Promise<{ id: string; caseId: string }>;
+}
+
 @Injectable()
 export class HttpIdentityClient implements IdentityClient {
+  private static readonly cacheTtlMs = 30_000;
+  private static readonly maxEntries = 2000;
+  private readonly cache = new Map<
+    string,
+    { value: IdentityInfo; expiresAt: number }
+  >();
+
   constructor(private readonly config: ConfigService) {}
 
   async getUser(userId: string): Promise<IdentityInfo> {
-    const baseUrl = this.config.get<string>('AUTH_URL', 'http://127.0.0.1:3001/v1');
+    const now = Date.now();
+    const cached = this.cache.get(userId);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
+
+    const baseUrl = this.config.get<string>(
+      'AUTH_URL',
+      'http://127.0.0.1:3001/v1',
+    );
     const token = serviceTokenFor('crop-reporting', this.config);
     let res: Response;
     try {
@@ -58,9 +105,22 @@ export class HttpIdentityClient implements IdentityClient {
     } catch {
       throw new DependencyUnavailableError();
     }
-    if (res.status === 404) throw new NotFoundError();
+    if (res.status === 404) {
+      this.cache.delete(userId);
+      throw new NotFoundError();
+    }
     if (!res.ok) throw new DependencyUnavailableError();
-    return (await res.json()) as IdentityInfo;
+
+    const value = (await res.json()) as IdentityInfo;
+    if (this.cache.size >= HttpIdentityClient.maxEntries) {
+      const [oldestKey] = this.cache.keys();
+      if (oldestKey) this.cache.delete(oldestKey);
+    }
+    this.cache.set(userId, {
+      value,
+      expiresAt: now + HttpIdentityClient.cacheTtlMs,
+    });
+    return value;
   }
 }
 
@@ -89,6 +149,71 @@ export class HttpReplyClient implements ReplyClient {
   }
 }
 
+@Injectable()
+export class HttpAiClient implements AiClient {
+  constructor(private readonly config: ConfigService) {}
+
+  async assess(payload: AssessmentDispatchPayload): Promise<AssessmentDto> {
+    const baseUrl = this.config
+      .get<string>('AI_URL', 'http://127.0.0.1:3003/v1')
+      .replace(/\/+$/, '');
+    const token = serviceTokenFor('crop-reporting', this.config);
+    const aiTimeout = Number(this.config.get<string>('AI_TIMEOUT_MS', '30000'));
+    const httpTimeout = Number.isFinite(aiTimeout)
+      ? Math.max(aiTimeout + 10000, 40000)
+      : 40000;
+
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/internal/assessments`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-service-token': token,
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(httpTimeout),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
+    if (res.status === 404) throw new NotFoundError();
+    if (!res.ok) throw new DependencyUnavailableError();
+    return (await res.json()) as AssessmentDto;
+  }
+}
+
+@Injectable()
+export class HttpReviewClient implements ReviewClient {
+  constructor(private readonly config: ConfigService) {}
+
+  async createReferral(
+    body: ReviewReferral,
+  ): Promise<{ id: string; caseId: string }> {
+    const baseUrl = this.config.get<string>(
+      'REVIEW_URL',
+      'http://127.0.0.1:3004/v1',
+    );
+    const token = serviceTokenFor('crop-reporting', this.config);
+    let res: Response;
+    try {
+      res = await fetch(`${baseUrl}/internal/referrals`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-service-token': token,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
+    if (!res.ok) throw new DependencyUnavailableError();
+    return (await res.json()) as { id: string; caseId: string };
+  }
+}
+
 function serviceTokenFor(caller: string, config: ConfigService): string {
   const raw = config.get<string>('INTERNAL_SERVICE_CREDENTIALS', '');
   for (const pair of raw.split(',')) {
@@ -101,31 +226,102 @@ function serviceTokenFor(caller: string, config: ConfigService): string {
 }
 
 @Injectable()
-export class CropService {
+export class CropService implements OnModuleInit, OnModuleDestroy {
+  private static readonly cropsCacheTtlMs = 300_000;
+  private static readonly assignedCacheTtlMs = 30_000;
   private readonly storageDir: string;
+  private readonly cropsCache = new Map<
+    string,
+    { value: LookupPageDto; expiresAt: number }
+  >();
+  private readonly assignedLocationsCache = new Map<
+    string,
+    { value: AssignedLocationsDto; expiresAt: number }
+  >();
+  private pollTimer?: NodeJS.Timeout;
+  private polling = false;
 
   constructor(
     private readonly repo: CropRepository,
     config: ConfigService,
-    @Optional() @Inject(IDENTITY_CLIENT) private readonly identity?: IdentityClient,
+    @Optional()
+    @Inject(IDENTITY_CLIENT)
+    private readonly identity?: IdentityClient,
     @Optional() @Inject(REPLY_CLIENT) private readonly replies?: ReplyClient,
+    @Optional() @Inject(REVIEW_CLIENT) private readonly review?: ReviewClient,
+    @Optional() @Inject(AI_CLIENT) private readonly ai?: AiClient,
   ) {
     this.storageDir = config.get<string>('PHOTO_STORAGE_DIR', './data/photos');
+  }
+
+  onModuleInit(): void {
+    if (!this.ai || process.env.NODE_ENV === 'test') return;
+    this.pollTimer = setInterval(() => {
+      void this.runBackgroundPoll();
+    }, 3000);
+    this.pollTimer.unref();
+    void this.runBackgroundPoll();
+  }
+
+  private async runBackgroundPoll(): Promise<void> {
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      await this.processPendingAssessments();
+    } finally {
+      this.polling = false;
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
   }
 
   listAdminAreas(cursor?: string, limit?: number): Promise<LookupPageDto> {
     return this.repo.listAdminAreas(cursor, limit);
   }
 
-  listCrops(cursor?: string, limit?: number): Promise<LookupPageDto> {
-    return this.repo.listCrops(cursor, limit);
+  async listCrops(cursor?: string, limit?: number): Promise<LookupPageDto> {
+    const key = `${cursor ?? ''}:${limit ?? 20}`;
+    const now = Date.now();
+    const cached = this.cropsCache.get(key);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
+    const page = await this.repo.listCrops(cursor, limit);
+    if (this.cropsCache.size >= 50) {
+      this.cropsCache.clear();
+    }
+    this.cropsCache.set(key, {
+      value: page,
+      expiresAt: now + CropService.cropsCacheTtlMs,
+    });
+    return page;
   }
 
   async getAssignedLocations(user: AuthUser): Promise<AssignedLocationsDto> {
     if (!this.identity) return { items: [] };
     const info = await this.identity.getUser(user.id);
+    const cacheKey = `${user.id}:${[...info.woredaIds].sort().join(',')}`;
+    const now = Date.now();
+    const cached = this.assignedLocationsCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
     const items = await this.repo.listAssignedLocations(info.woredaIds);
-    return { items };
+    const dto: AssignedLocationsDto = { items };
+    if (this.assignedLocationsCache.size >= 1000) {
+      const [oldest] = this.assignedLocationsCache.keys();
+      if (oldest) this.assignedLocationsCache.delete(oldest);
+    }
+    this.assignedLocationsCache.set(cacheKey, {
+      value: dto,
+      expiresAt: now + CropService.assignedCacheTtlMs,
+    });
+    return dto;
   }
 
   async createCase(
@@ -176,8 +372,18 @@ export class CropService {
     return this.repo.listCasesForFarmer(user.id, cursor, limit);
   }
 
-  getCase(caseId: string, user: AuthUser): Promise<CaseDto> {
-    return this.repo.getCaseForFarmer(caseId, user.id);
+  async getCase(caseId: string, user: AuthUser): Promise<CaseDto> {
+    const existing = await this.repo.getCaseForFarmer(caseId, user.id);
+    if (
+      this.ai &&
+      existing.status === 'submitted' &&
+      existing.photoId &&
+      !existing.assessment
+    ) {
+      await this.processPendingAssessments(caseId);
+      return this.repo.getCaseForFarmer(caseId, user.id);
+    }
+    return existing;
   }
 
   async uploadPhoto(
@@ -197,7 +403,7 @@ export class CropService {
     const storageKey = `${caseId}-${photoId}.${ext}`;
 
     await writePhotoAtomic(this.storageDir, storageKey, buffer);
-    return this.repo.attachPhotoAndQueueAssessment(
+    const updated = await this.repo.attachPhotoAndQueueAssessment(
       caseId,
       user.id,
       idempotencyKey.trim(),
@@ -205,6 +411,59 @@ export class CropService {
       storageKey,
       validated,
     );
+    if (this.ai && !updated.assessment) {
+      void this.processPendingAssessments(caseId);
+    }
+    return updated;
+  }
+
+  async processPendingAssessments(caseId?: string): Promise<number> {
+    if (!this.ai) return 0;
+    let processed = 0;
+    try {
+      const jobs = await this.repo.claimAssessmentJobs(5, caseId);
+      await Promise.allSettled(
+        jobs.map(async (job) => {
+          try {
+            const assessment = await this.ai!.assess({
+              attemptId: job.attemptId,
+              caseId: job.caseId,
+              photoId: job.photoId,
+              cropId: job.cropId,
+            });
+            const outcome = await this.repo.completeAssessmentJob(
+              job.id,
+              job.caseId,
+              assessment,
+            );
+            if (outcome.shouldRefer && outcome.referralTarget && this.review) {
+              try {
+                await this.review.createReferral(outcome.referralTarget);
+                await this.repo.markAutoReferralAccepted(job.caseId);
+              } catch {
+                // Keep referralPending=true so queued referral job retries.
+              }
+            }
+            processed++;
+          } catch (err) {
+            if (err instanceof NotFoundError) {
+              await this.repo.completeAssessmentJob(job.id, job.caseId, {
+                outcome: 'failed',
+                label: null,
+                confidence: null,
+                reason: 'Photo unavailable for assessment.',
+              });
+              processed++;
+            } else {
+              await this.repo.requeueAssessmentJob(job.id, 'AI_UNAVAILABLE');
+            }
+          }
+        }),
+      );
+    } catch {
+      // Avoid crashing background poll on transient DB errors.
+    }
+    return processed;
   }
 
   async getPhotoForUser(
@@ -236,7 +495,31 @@ export class CropService {
         'Idempotency-Key': ['Idempotency-Key header is required.'],
       });
     }
-    return this.repo.requestManualReferral(caseId, user.id, idempotencyKey.trim());
+    return this.deliverReferral(caseId, user, idempotencyKey.trim());
+  }
+
+  /**
+   * Store the local referral job first. Expert-review is called after that.
+   * If it is down, the case stays referralPending so the queued job can retry.
+   */
+  private async deliverReferral(
+    caseId: string,
+    user: AuthUser,
+    idempotencyKey: string,
+  ): Promise<CaseDto> {
+    const saved = await this.repo.requestManualReferral(
+      caseId,
+      user.id,
+      idempotencyKey,
+    );
+    if (!saved.referralPending || !this.review) return saved;
+    try {
+      const target = await this.repo.getReferralTarget(caseId, user.id);
+      await this.review.createReferral(target);
+    } catch {
+      return saved;
+    }
+    return this.repo.markReferralAccepted(caseId, user.id, idempotencyKey);
   }
 
   async getCaseInternal(caseId: string, actorId: string): Promise<CaseDto> {
@@ -285,7 +568,10 @@ export class CropService {
     } else if (opts.actorId) {
       if (this.identity) {
         const info = await this.identity.getUser(opts.actorId);
-        if (info.role === 'extension_worker' && !info.woredaIds.includes(meta.woredaId)) {
+        if (
+          info.role === 'extension_worker' &&
+          !info.woredaIds.includes(meta.woredaId)
+        ) {
           throw new NotFoundError();
         }
         if (info.role === 'farmer' && meta.farmerId !== opts.actorId) {
