@@ -1,3 +1,4 @@
+import './test-env';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -16,7 +17,7 @@ describe('report-management /health', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    if (app) await app.close();
   });
 
   it('reports ok', async () => {
