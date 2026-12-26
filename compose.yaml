@@ -62,7 +62,9 @@ services:
   ai-assessment:
     <<: *service
     build: { context: ., dockerfile: Dockerfile, args: { APP: ai-assessment } }
-    environment: { PORT: "3003" }
+    environment:
+      PORT: "3003"
+      AI_DATABASE_URL: postgres://adip_ai_assessment:${AI_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
     # internal only: no host port
 
   expert-review:
