@@ -101,6 +101,23 @@ describe('WorkerService', () => {
     expect(crop.getCase).not.toHaveBeenCalled();
   });
 
+  it('returns a stored reply for the internal lookup', async () => {
+    const { service, repo } = makeService(woredaA);
+    repo.getReplyById = jest.fn().mockResolvedValue(storedReply);
+    await expect(service.getInternalReply(storedReply.id)).resolves.toEqual(
+      storedReply,
+    );
+    expect(repo.getReplyById).toHaveBeenCalledWith(storedReply.id);
+  });
+
+  it('hides an unknown reply from the internal lookup', async () => {
+    const { service, repo } = makeService(woredaA);
+    repo.getReplyById = jest.fn().mockResolvedValue(null);
+    await expect(
+      service.getInternalReply(storedReply.id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
   it('rejects a second reply', async () => {
     const { service, repo } = makeService(woredaA);
     repo.getById.mockResolvedValue({

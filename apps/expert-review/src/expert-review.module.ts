@@ -6,6 +6,7 @@ import {
   configModule,
 } from '@app/common';
 import { InternalReferralController } from './referrals/internal-referral.controller';
+import { InternalReplyController } from './worker/internal-reply.controller';
 import { ReferralRepository } from './referrals/referral.repository';
 import { ReferralService } from './referrals/referral.service';
 import {
@@ -32,7 +33,11 @@ import { WorkerService } from './worker/worker.service';
     AuthVerifierModule,
     HealthModule.forService('expert-review'),
   ],
-  controllers: [InternalReferralController, WorkerController],
+  controllers: [
+    InternalReferralController,
+    InternalReplyController,
+    WorkerController,
+  ],
   providers: [
     ReferralRepository,
     ReferralService,

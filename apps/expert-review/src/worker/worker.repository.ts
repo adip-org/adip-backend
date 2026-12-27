@@ -173,6 +173,30 @@ export class WorkerRepository {
     return rows[0] ? mapRow(rows[0]) : null;
   }
 
+  async getReplyById(replyId: string): Promise<StoredReply | null> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      action: 'advise' | 'request_clearer_photo';
+      message: string;
+      created_at: Date;
+      case_id: string;
+    }>(
+      `SELECT id, action, message, created_at, case_id
+       FROM expert_review.replies
+       WHERE id = $1`,
+      [replyId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      action: row.action,
+      message: row.message,
+      createdAt: row.created_at.toISOString(),
+      caseId: row.case_id,
+    };
+  }
+
   async getMutation(
     actorId: string,
     route: string,

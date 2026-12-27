@@ -83,6 +83,12 @@ export class WorkerService {
     return this.hydrate(user.id, row);
   }
 
+  async getInternalReply(replyId: string): Promise<ReplyDto> {
+    const reply = await this.repo.getReplyById(replyId);
+    if (!reply) throw new NotFoundError();
+    return reply;
+  }
+
   async reply(
     user: AuthUser,
     referralId: string,
