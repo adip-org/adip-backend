@@ -96,3 +96,37 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## ADIP providers (Cloudinary + Resend)
+
+This backend uses two external providers, wired as NestJS modules and
+exported for future feature modules (auth, crop reports):
+
+- **Cloudinary** (`src/storage/`) — file/image storage for crop photos.
+  `StorageService` offers `uploadImage(buffer, { folder })` (returns
+  `publicId` + `secureUrl`), `deleteImage(publicId)`, and
+  `createSignedUploadParams(folder)` for signed direct uploads from the
+  mobile app.
+- **Resend** (`src/mail/`) — transactional email. `MailService` offers
+  `sendEmail({ to, subject, html, text })` and
+  `sendVerificationEmail(to, tokenOrUrl)` for signup verification.
+
+### Environment variables
+
+Copy `.env.example` to `.env` and fill in real values (never commit `.env`):
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | HTTP port (default `3000`) |
+| `APP_NAME` | Display name used in emails (default `ADIP`) |
+| `APP_URL` | Public web-app base URL, used to build verification links |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
+| `RESEND_API_KEY` | Resend API key |
+| `MAIL_FROM` | Sender address, on a domain verified in Resend |
+
+Provider credentials are optional as a group: the app boots and tests pass
+without them, and a service throws a clear "not configured" error only when
+used. Partially configuring a provider (e.g. only one Cloudinary variable,
+or `RESEND_API_KEY` without `MAIL_FROM`) fails at boot.
