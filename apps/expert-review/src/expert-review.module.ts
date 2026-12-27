@@ -14,9 +14,19 @@ import {
   HttpCropCaseAdapter,
 } from './worker/adapters/crop-case.adapter';
 import {
+  CROP_DELIVERY_ADAPTER,
+  HttpCropDeliveryAdapter,
+} from './worker/adapters/crop-delivery.adapter';
+import {
+  HttpNotificationDeliveryAdapter,
+  NOTIFICATION_DELIVERY_ADAPTER,
+} from './worker/adapters/notification-delivery.adapter';
+import {
   IDENTITY_ADAPTER,
   HttpIdentityAdapter,
 } from './worker/adapters/identity.adapter';
+import { OutboxDispatcher } from './worker/outbox.dispatcher';
+import { OutboxRepository } from './worker/outbox.repository';
 import { WorkerController } from './worker/worker.controller';
 import { WorkerRepository } from './worker/worker.repository';
 import { WorkerService } from './worker/worker.service';
@@ -43,8 +53,15 @@ import { WorkerService } from './worker/worker.service';
     ReferralService,
     WorkerRepository,
     WorkerService,
+    OutboxRepository,
+    OutboxDispatcher,
     { provide: IDENTITY_ADAPTER, useClass: HttpIdentityAdapter },
     { provide: CROP_CASE_ADAPTER, useClass: HttpCropCaseAdapter },
+    { provide: CROP_DELIVERY_ADAPTER, useClass: HttpCropDeliveryAdapter },
+    {
+      provide: NOTIFICATION_DELIVERY_ADAPTER,
+      useClass: HttpNotificationDeliveryAdapter,
+    },
   ],
 })
 export class ExpertReviewModule {}

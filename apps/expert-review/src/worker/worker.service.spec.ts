@@ -1,5 +1,5 @@
 import { ConflictError, NotFoundError } from '@app/common';
-import { decideReply, WorkerService } from './worker.service';
+import { decideReply, replyRequestHash, WorkerService } from './worker.service';
 import type { ReplyDto } from './dto/worker.dto';
 
 const workerId = '00000000-0000-4000-8000-000000000003';
@@ -89,8 +89,16 @@ describe('WorkerService', () => {
       getCase: jest.fn().mockResolvedValue(cropCase),
       getPhoto: jest.fn().mockResolvedValue(undefined),
     };
-    const service = new WorkerService(repo as never, identity, crop);
-    return { service, repo, crop };
+    const dispatcher = {
+      deliverReply: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new WorkerService(
+      repo as never,
+      identity,
+      crop,
+      dispatcher as never,
+    );
+    return { service, repo, crop, dispatcher };
   }
 
   it('hides a referral outside the worker’s current woredas', async () => {
@@ -116,6 +124,62 @@ describe('WorkerService', () => {
     await expect(
       service.getInternalReply(storedReply.id),
     ).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('delivers the outbox after a reply is stored', async () => {
+    const { service, dispatcher } = makeService(woredaA);
+    await expect(
+      service.reply(
+        { id: workerId, role: 'extension_worker' },
+        referralId,
+        'key-1',
+        { action: 'advise', message: 'Check the lower leaves.' },
+      ),
+    ).resolves.toEqual(storedReply);
+    expect(dispatcher.deliverReply).toHaveBeenCalledWith(storedReply.id);
+  });
+
+  it('returns the saved reply when outbox delivery fails', async () => {
+    const { service, dispatcher } = makeService(woredaA);
+    dispatcher.deliverReply.mockRejectedValue(new Error('crop down'));
+    await expect(
+      service.reply(
+        { id: workerId, role: 'extension_worker' },
+        referralId,
+        'key-1',
+        { action: 'advise', message: 'Check the lower leaves.' },
+      ),
+    ).resolves.toEqual(storedReply);
+  });
+
+  it('retries delivery when the same reply is replayed', async () => {
+    const { service, repo, dispatcher } = makeService(woredaA);
+    repo.getById.mockResolvedValue({
+      id: referralId,
+      caseId,
+      farmerId: '00000000-0000-4000-8000-000000000001',
+      woredaId: woredaA,
+      status: 'answered',
+      createdAt: new Date('2026-12-13T09:00:00.000Z'),
+      reply: storedReply,
+    });
+    repo.getMutation.mockResolvedValue({
+      hash: replyRequestHash({
+        action: 'advise',
+        message: 'Check the lower leaves.',
+      }),
+      response: storedReply,
+    });
+    await expect(
+      service.reply(
+        { id: workerId, role: 'extension_worker' },
+        referralId,
+        'key-1',
+        { action: 'advise', message: 'Check the lower leaves.' },
+      ),
+    ).resolves.toEqual(storedReply);
+    expect(repo.commitReply).not.toHaveBeenCalled();
+    expect(dispatcher.deliverReply).toHaveBeenCalledWith(storedReply.id);
   });
 
   it('rejects a second reply', async () => {

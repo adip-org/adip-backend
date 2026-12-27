@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import { Client } from 'pg';
 import { configureApp, parseServiceCredentials } from '@app/common';
 import { NotificationsModule } from '../src/notifications.module';
 
@@ -52,7 +53,7 @@ function requireEnv(config: ConfigService, key: string): string {
   return value;
 }
 
-describe('notifications HTTP (e2e, in-memory repository)', () => {
+describe('notifications HTTP (e2e, PostgreSQL)', () => {
   let app: INestApplication<App> | undefined;
   let http: ReturnType<typeof request>;
   let farmerAToken: string;
@@ -112,7 +113,24 @@ describe('notifications HTTP (e2e, in-memory repository)', () => {
     ).expect(204);
   };
 
+  const clearInbox = async () => {
+    const admin = new Client({
+      connectionString: process.env.MIGRATION_DATABASE_URL,
+    });
+    await admin.connect();
+    try {
+      await admin.query(
+        `DELETE FROM notifications.notifications
+         WHERE recipient_id = ANY($1::uuid[])`,
+        [[FARMER_A, FARMER_B, FARMER_C]],
+      );
+    } finally {
+      await admin.end();
+    }
+  };
+
   beforeAll(async () => {
+    await clearInbox();
     const moduleRef = await Test.createTestingModule({
       imports: [NotificationsModule],
     }).compile();
@@ -186,6 +204,7 @@ describe('notifications HTTP (e2e, in-memory repository)', () => {
     if (app) {
       await app.close();
     }
+    await clearInbox();
   });
 
   describe('POST /v1/internal/events/worker-replied', () => {

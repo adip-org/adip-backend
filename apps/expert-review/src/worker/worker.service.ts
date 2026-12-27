@@ -17,6 +17,7 @@ import {
   ReplyDto,
   ReplyInputDto,
 } from './dto/worker.dto';
+import { OutboxDispatcher } from './outbox.dispatcher';
 import {
   ReferralRecord,
   StoredMutation,
@@ -56,6 +57,7 @@ export class WorkerService {
     private readonly repo: WorkerRepository,
     @Inject(IDENTITY_ADAPTER) private readonly identity: IdentityAdapter,
     @Inject(CROP_CASE_ADAPTER) private readonly crop: CropCaseAdapter,
+    private readonly outbox: OutboxDispatcher,
   ) {}
 
   async list(
@@ -110,9 +112,12 @@ export class WorkerService {
       stored,
       requestHash,
     });
-    if (decision.kind === 'replay') return decision.reply;
+    if (decision.kind === 'replay') {
+      await this.tryDeliver(decision.reply.id);
+      return decision.reply;
+    }
     if (decision.kind === 'conflict') throw new ConflictError();
-    return this.repo.commitReply({
+    const reply = await this.repo.commitReply({
       referralId,
       workerId: user.id,
       woredaIds: info.woredaIds,
@@ -121,6 +126,16 @@ export class WorkerService {
       action: body.action,
       message: body.message,
     });
+    await this.tryDeliver(reply.id);
+    return reply;
+  }
+
+  private async tryDeliver(replyId: string): Promise<void> {
+    try {
+      await this.outbox.deliverReply(replyId);
+    } catch {
+      // The reply is already stored. The dispatcher retries later.
+    }
   }
 
   private async hydrate(
