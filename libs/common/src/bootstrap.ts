@@ -41,6 +41,10 @@ export async function bootstrapService(
     await NestFactory.create(module, { logger: ['error', 'warn', 'log'] }),
   );
   app.enableShutdownHooks();
+  // Local Chrome runs the Flutter web app on another localhost port.
+  if (process.env.NODE_ENV !== 'production') {
+    app.enableCors({ origin: /^http:\/\/(?:localhost|127\.0\.0\.1):8095$/ });
+  }
 
   const doc = new DocumentBuilder()
     .setTitle(`FarmWise ${opts.name}`)
