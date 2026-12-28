@@ -5,7 +5,6 @@ import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
 import { configureApp, PG_POOL } from '@app/common';
 import { Client, type Pool } from 'pg';
 import { CropReportingModule } from '../src/crop-reporting.module';
@@ -15,6 +14,7 @@ import {
   type IdentityClient,
   type ReviewClient,
 } from '../src/cases/crop.service';
+import { PHOTO_STORAGE, type PhotoStorage } from '../src/cases/photo-storage';
 
 const VALID_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -35,12 +35,35 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
   const farmerBId = '00000000-0000-4000-8000-000000000002';
   const workerId = '00000000-0000-4000-8000-000000000003';
 
-  const testPhotoDir = './data/photos-e2e-test';
-  let originalPhotoDir: string | undefined;
-
   beforeAll(async () => {
-    originalPhotoDir = process.env.PHOTO_STORAGE_DIR;
-    process.env.PHOTO_STORAGE_DIR = testPhotoDir;
+    // In-memory stand-in for Cloudinary: no live vendor calls in tests.
+    const storedPhotos = new Map<string, Buffer>();
+    const fakePhotoStorage: PhotoStorage = {
+      upload: (publicId, buffer) => {
+        const secureUrl = `https://res.cloudinary.com/test/image/upload/${publicId}.jpg`;
+        storedPhotos.set(secureUrl, buffer);
+        return Promise.resolve({
+          publicId,
+          secureUrl,
+          mime: 'image/jpeg' as const,
+          bytes: buffer.length,
+          width: 1,
+          height: 1,
+        });
+      },
+      delete: (publicId) => {
+        storedPhotos.delete(
+          `https://res.cloudinary.com/test/image/upload/${publicId}.jpg`,
+        );
+        return Promise.resolve();
+      },
+      download: (secureUrl) => {
+        const buffer = storedPhotos.get(secureUrl);
+        return buffer
+          ? Promise.resolve(buffer)
+          : Promise.reject(new Error('not found'));
+      },
+    };
 
     const stubIdentity: IdentityClient = {
       getUser: (userId: string) =>
@@ -62,6 +85,8 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
       .useValue(stubIdentity)
       .overrideProvider(REVIEW_CLIENT)
       .useValue(reviewDown)
+      .overrideProvider(PHOTO_STORAGE)
+      .useValue(fakePhotoStorage)
       .compile();
 
     app = configureApp(
@@ -128,13 +153,10 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
     } finally {
       await cleanup.end();
     }
-
-    if (originalPhotoDir === undefined) {
-      delete process.env.PHOTO_STORAGE_DIR;
-    } else {
-      process.env.PHOTO_STORAGE_DIR = originalPhotoDir;
-    }
-    rmSync(testPhotoDir, { recursive: true, force: true });
+    await pool.query(
+      'DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)',
+      [farmerAId, farmerBId],
+    );
     await app.close();
   });
 

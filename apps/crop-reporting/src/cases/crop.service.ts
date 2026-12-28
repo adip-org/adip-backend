@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  Logger,
   Optional,
   type OnModuleDestroy,
   type OnModuleInit,
@@ -26,10 +27,12 @@ import {
   UpdateCaseDto,
   WorkerRepliedDto,
 } from './dto/crop.dto';
+import { CloudinaryPhotoStorage } from './adapters/cloudinary-photo-storage';
 import {
-  readPhotoFile,
+  PHOTO_STORAGE,
+  photoPublicId,
   validatePhotoBuffer,
-  writePhotoAtomic,
+  type PhotoStorage,
 } from './photo-storage';
 
 export const IDENTITY_CLIENT = Symbol('IDENTITY_CLIENT');
@@ -229,7 +232,8 @@ function serviceTokenFor(caller: string, config: ConfigService): string {
 export class CropService implements OnModuleInit, OnModuleDestroy {
   private static readonly cropsCacheTtlMs = 300_000;
   private static readonly assignedCacheTtlMs = 30_000;
-  private readonly storageDir: string;
+  private readonly logger = new Logger(CropService.name);
+  private readonly photoStorage: PhotoStorage;
   private readonly cropsCache = new Map<
     string,
     { value: LookupPageDto; expiresAt: number }
@@ -250,8 +254,11 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     @Optional() @Inject(REPLY_CLIENT) private readonly replies?: ReplyClient,
     @Optional() @Inject(REVIEW_CLIENT) private readonly review?: ReviewClient,
     @Optional() @Inject(AI_CLIENT) private readonly ai?: AiClient,
+    @Optional()
+    @Inject(PHOTO_STORAGE)
+    photoStorage?: PhotoStorage,
   ) {
-    this.storageDir = config.get<string>('PHOTO_STORAGE_DIR', './data/photos');
+    this.photoStorage = photoStorage ?? new CloudinaryPhotoStorage(config);
   }
 
   onModuleInit(): void {
@@ -398,23 +405,62 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
       });
     }
     const validated = validatePhotoBuffer(buffer);
-    const photoId = randomUUID();
-    const ext = validated.mime === 'image/png' ? 'png' : 'jpg';
-    const storageKey = `${caseId}-${photoId}.${ext}`;
+    const key = idempotencyKey.trim();
 
-    await writePhotoAtomic(this.storageDir, storageKey, buffer);
-    const updated = await this.repo.attachPhotoAndQueueAssessment(
+    // Replay/conflict/ownership are settled before anything is uploaded,
+    // so a retried request never creates a second Cloudinary asset.
+    const replay = await this.repo.checkPhotoUpload(
       caseId,
       user.id,
-      idempotencyKey.trim(),
-      photoId,
-      storageKey,
-      validated,
+      key,
+      validated.sha256,
     );
+    if (replay) return replay;
+
+    const photoId = randomUUID();
+    const publicId = photoPublicId(caseId, photoId);
+    const stored = await this.photoStorage.upload(publicId, buffer);
+
+    let updated: CaseDto;
+    try {
+      updated = await this.repo.attachPhotoAndQueueAssessment(
+        caseId,
+        user.id,
+        key,
+        photoId,
+        stored,
+        validated,
+      );
+    } catch (err) {
+      // No orphan assets: if the DB attach fails (conflict, not yours,
+      // constraint), remove the just-uploaded photo again.
+      await this.deletePhotoQuietly(stored.publicId);
+      throw err;
+    }
+    if (updated.photoId !== photoId) {
+      // A concurrent identical request won the race and this response is
+      // its replay; our upload is unreferenced, so remove it.
+      await this.deletePhotoQuietly(stored.publicId);
+      return updated;
+    }
     if (this.ai && !updated.assessment) {
       void this.processPendingAssessments(caseId);
     }
     return updated;
+  }
+
+  private async deletePhotoQuietly(publicId: string): Promise<void> {
+    try {
+      await this.photoStorage.delete(publicId);
+    } catch {
+      // Best effort only; the original error/result must not be masked.
+      this.logger.warn('Failed to delete unattached crop photo asset.');
+    }
+  }
+
+  private async downloadPhoto(secureUrl: string | null): Promise<Buffer> {
+    if (!secureUrl) throw new NotFoundError();
+    return this.photoStorage.download(secureUrl);
   }
 
   async processPendingAssessments(caseId?: string): Promise<number> {
@@ -481,7 +527,7 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     } else {
       throw new ForbiddenError();
     }
-    const buffer = await readPhotoFile(this.storageDir, meta.storageKey);
+    const buffer = await this.downloadPhoto(meta.secureUrl);
     return { buffer, mime: meta.mime };
   }
 
@@ -583,7 +629,7 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
         actorId: ['actorId or attemptId is required.'],
       });
     }
-    const buffer = await readPhotoFile(this.storageDir, meta.storageKey);
+    const buffer = await this.downloadPhoto(meta.secureUrl);
     return { buffer, mime: meta.mime };
   }
 

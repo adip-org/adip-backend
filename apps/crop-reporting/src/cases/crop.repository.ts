@@ -17,7 +17,7 @@ import {
   ReplyDto,
   WorkerRepliedDto,
 } from './dto/crop.dto';
-import { ValidatedPhoto } from './photo-storage';
+import { StoredPhoto, ValidatedPhoto } from './photo-storage';
 
 interface CaseRow {
   id: string;
@@ -41,7 +41,10 @@ export interface PhotoMeta {
   caseId: string;
   farmerId: string;
   woredaId: string;
-  storageKey: string;
+  /** Cloudinary public_id; null for legacy local-disk rows. Never exposed in DTOs. */
+  publicId: string | null;
+  /** Cloudinary secure_url; server-side only, never exposed in DTOs. */
+  secureUrl: string | null;
   mime: string;
 }
 
@@ -421,12 +424,59 @@ export class CropRepository {
     return mapCaseRow(row);
   }
 
+  /**
+   * Pre-upload check so a replay, a conflict or someone else's case never
+   * reaches Cloudinary. Returns the completed idempotent response for a
+   * replay, or null when the upload may proceed. The attach transaction
+   * re-checks everything under lock, so races still resolve there (and the
+   * service deletes the just-uploaded asset if attach then fails).
+   */
+  async checkPhotoUpload(
+    caseId: string,
+    farmerId: string,
+    idempotencyKey: string,
+    requestHash: string,
+  ): Promise<CaseDto | null> {
+    const route = `POST:/cases/${caseId}/photos`;
+    const caseRes = await this.pool.query<CaseRow>(
+      `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2`,
+      [caseId, farmerId],
+    );
+    if (!caseRes.rowCount) throw new NotFoundError();
+
+    const keyRes = await this.pool.query<{
+      request_hash: string;
+      state: string;
+      response: CaseDto | null;
+    }>(
+      `SELECT request_hash, state, response
+       FROM crop_reporting.mutation_keys
+       WHERE actor_id = $1 AND route = $2 AND key = $3`,
+      [farmerId, route, idempotencyKey],
+    );
+    if (keyRes.rowCount) {
+      const existing = keyRes.rows[0];
+      if (existing.request_hash !== requestHash) {
+        throw new ConflictError('Idempotency key reused with different photo.');
+      }
+      if (existing.state === 'completed' && existing.response) {
+        return existing.response;
+      }
+      throw new ConflictError('Upload already in progress.');
+    }
+
+    if (caseRes.rows[0].photo_id) {
+      throw new ConflictError('This case already has a photo.');
+    }
+    return null;
+  }
+
   async attachPhotoAndQueueAssessment(
     caseId: string,
     farmerId: string,
     idempotencyKey: string,
     photoId: string,
-    storageKey: string,
+    stored: StoredPhoto,
     photo: ValidatedPhoto,
   ): Promise<CaseDto> {
     const route = `POST:/cases/${caseId}/photos`;
@@ -474,18 +524,23 @@ export class CropRepository {
         [farmerId, route, idempotencyKey, reqHash],
       );
 
+      // storage_key mirrors public_id for legacy readers; mime/bytes/dims
+      // describe the stored (transformed JPEG) asset, sha256 the upload.
       await client.query(
         `INSERT INTO crop_reporting.photos
-           (id, case_id, storage_key, mime, bytes, width, height, sha256)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           (id, case_id, storage_key, public_id, secure_url,
+            mime, bytes, width, height, sha256)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           photoId,
           caseId,
-          storageKey,
-          photo.mime,
-          photo.bytes,
-          photo.width,
-          photo.height,
+          stored.publicId,
+          stored.publicId,
+          stored.secureUrl,
+          stored.mime,
+          stored.bytes,
+          stored.width,
+          stored.height,
           photo.sha256,
         ],
       );
@@ -530,10 +585,12 @@ export class CropRepository {
       case_id: string;
       farmer_id: string;
       woreda_id: string;
-      storage_key: string;
+      public_id: string | null;
+      secure_url: string | null;
       mime: string;
     }>(
-      `SELECT p.id, p.case_id, c.farmer_id, c.woreda_id, p.storage_key, p.mime
+      `SELECT p.id, p.case_id, c.farmer_id, c.woreda_id,
+              p.public_id, p.secure_url, p.mime
        FROM crop_reporting.photos p
        JOIN crop_reporting.cases c ON c.id = p.case_id
        WHERE p.case_id = $1 AND p.id = $2`,
@@ -546,7 +603,8 @@ export class CropRepository {
       caseId: r.case_id,
       farmerId: r.farmer_id,
       woredaId: r.woreda_id,
-      storageKey: r.storage_key,
+      publicId: r.public_id,
+      secureUrl: r.secure_url,
       mime: r.mime,
     };
   }

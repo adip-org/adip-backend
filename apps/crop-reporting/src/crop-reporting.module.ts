@@ -18,7 +18,9 @@ import {
   REPLY_CLIENT,
   REVIEW_CLIENT,
 } from './cases/crop.service';
+import { CloudinaryPhotoStorage } from './cases/adapters/cloudinary-photo-storage';
 import { InternalCropController } from './cases/internal-crop.controller';
+import { PHOTO_STORAGE } from './cases/photo-storage';
 
 /**
  * crop-reporting service (owner: Henok):
@@ -40,6 +42,8 @@ import { InternalCropController } from './cases/internal-crop.controller';
     { provide: REPLY_CLIENT, useClass: HttpReplyClient },
     { provide: REVIEW_CLIENT, useClass: HttpReviewClient },
     { provide: AI_CLIENT, useClass: HttpAiClient },
+    CloudinaryPhotoStorage,
+    { provide: PHOTO_STORAGE, useExisting: CloudinaryPhotoStorage },
   ],
 })
 export class CropReportingModule {}

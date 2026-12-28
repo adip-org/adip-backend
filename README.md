@@ -196,7 +196,9 @@ AI_URL=http://ai-assessment:3003/v1
 REVIEW_URL=http://expert-review:3004/v1
 NOTIFICATION_URL=http://notifications:3005/v1
 REPORT_URL=http://report-management:3006/v1
-PHOTO_STORAGE_DIR=/data/photos
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
 ```
 
 The secret mechanism and exact variable names are proposed; validate them at startup. Use proposed RS256 signing: only auth holds the private key; other services verify using the public key. Configure per-caller internal credentials as described in the security guide. Never expose JWT signing keys or provider keys to Flutter clients. Hash passwords with a suitable work factor, validate token signature/issuer/audience/expiry and recheck server-side role/woreda/ownership. Access-only JWT expires after 60 minutes; no refresh in this scope. Logout clears client session, not server revocation.
@@ -218,7 +220,7 @@ Crop Reporting is the case owner; Expert Review owns referrals and replies. Coor
 
 ## 7. Docker Compose and integration (Daniel)
 
-Create an image per backend app. Each Dockerfile uses build context `./src/backend`, installs the locked dependencies, builds only the named Nest app and runs its verified compiled entrypoint. Do not assume the dist path: inspect `nest-cli.json` and the actual `dist/apps/<name>/` output. Use a pinned Node base, non-root runtime where practical, no build secrets and `.dockerignore`. Each container listens on its service port and has a health check using a tool present in the image. PostgreSQL gets its own persistent volume; crop photo volume is accessed only by the crop service (AI uses authorized internal photo retrieval). AI service has no normal host port mapping. Do not expose DB credentials or internal endpoints to untrusted networks.
+Create an image per backend app. Each Dockerfile uses build context `./src/backend`, installs the locked dependencies, builds only the named Nest app and runs its verified compiled entrypoint. Do not assume the dist path: inspect `nest-cli.json` and the actual `dist/apps/<name>/` output. Use a pinned Node base, non-root runtime where practical, no build secrets and `.dockerignore`. Each container listens on its service port and has a health check using a tool present in the image. PostgreSQL gets its own persistent volume; crop photos are stored in Cloudinary by the crop service only (AI uses authorized internal photo retrieval, and the Cloudinary URL is never exposed to clients). AI service has no normal host port mapping. Do not expose DB credentials or internal endpoints to untrusted networks.
 
 Root Compose services: `postgres`, migration/seed job, `auth`, `crop-reporting`, `ai-assessment`, `expert-review`, `notifications`, `report-management`. Use health-aware startup plus retries; dependency startup order alone is not readiness. Bind host ports 3001,3002,3004,3005,3006 to loopback by default (for physical device testing, use controlled LAN binding and firewall). Define `.env` locally from `.env.example` before starting. After Daniel implements the required compose file/scripts:
 
