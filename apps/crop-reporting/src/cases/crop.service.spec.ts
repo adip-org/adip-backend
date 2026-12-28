@@ -340,6 +340,64 @@ describe('CropService', () => {
     );
   });
 
+  it('retries queued referral jobs and requeues when expert-review is still down', async () => {
+    const { repo } = makeService();
+    const claimReferralJobs = jest.fn().mockResolvedValue([
+      {
+        id: 'ref-job-1',
+        caseId,
+        farmerId: farmerUser.id,
+        woredaId: woredaA,
+        reason: 'farmer_requested',
+      },
+    ]);
+    const markAutoReferralAccepted = jest.fn().mockResolvedValue(undefined);
+    const requeueReferralJob = jest.fn().mockResolvedValue(undefined);
+    (repo as unknown as Record<string, jest.Mock>).claimReferralJobs =
+      claimReferralJobs;
+    (repo as unknown as Record<string, jest.Mock>).markAutoReferralAccepted =
+      markAutoReferralAccepted;
+    (repo as unknown as Record<string, jest.Mock>).requeueReferralJob =
+      requeueReferralJob;
+
+    const createReferral = jest.fn().mockResolvedValue(undefined);
+    const okReview: ReviewClient = {
+      createReferral,
+    };
+    const okService = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      okReview,
+    );
+    await okService.processPendingReferrals();
+    expect(createReferral).toHaveBeenCalledWith({
+      caseId,
+      farmerId: farmerUser.id,
+      woredaId: woredaA,
+      reason: 'farmer_requested',
+    });
+    expect(markAutoReferralAccepted).toHaveBeenCalledWith(caseId);
+    expect(requeueReferralJob).not.toHaveBeenCalled();
+
+    const downReview: ReviewClient = {
+      createReferral: jest.fn().mockRejectedValue(new Error('review down')),
+    };
+    const downService = new CropService(
+      repo,
+      new ConfigService({}),
+      undefined,
+      undefined,
+      downReview,
+    );
+    await downService.processPendingReferrals();
+    expect(requeueReferralJob).toHaveBeenCalledWith(
+      'ref-job-1',
+      'REVIEW_UNAVAILABLE',
+    );
+  });
+
   it('denies another farmer accessing photo metadata', async () => {
     const { service } = makeService();
     await expect(

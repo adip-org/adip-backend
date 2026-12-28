@@ -255,7 +255,7 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
-    if (!this.ai || process.env.NODE_ENV === 'test') return;
+    if ((!this.ai && !this.review) || process.env.NODE_ENV === 'test') return;
     this.pollTimer = setInterval(() => {
       void this.runBackgroundPoll();
     }, 3000);
@@ -268,8 +268,34 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     this.polling = true;
     try {
       await this.processPendingAssessments();
+      await this.processPendingReferrals();
     } finally {
       this.polling = false;
+    }
+  }
+
+  async processPendingReferrals(): Promise<void> {
+    if (!this.review) return;
+    let jobs: Awaited<ReturnType<CropRepository['claimReferralJobs']>>;
+    try {
+      jobs = await this.repo.claimReferralJobs(5);
+    } catch {
+      return;
+    }
+    for (const job of jobs) {
+      try {
+        await this.review.createReferral({
+          caseId: job.caseId,
+          farmerId: job.farmerId,
+          woredaId: job.woredaId,
+          reason: job.reason || 'farmer_requested',
+        });
+        await this.repo.markAutoReferralAccepted(job.caseId);
+      } catch {
+        await this.repo
+          .requeueReferralJob(job.id, 'REVIEW_UNAVAILABLE')
+          .catch(() => undefined);
+      }
     }
   }
 

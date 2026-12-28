@@ -947,4 +947,68 @@ export class CropRepository {
       );
     });
   }
+
+  async claimReferralJobs(limit = 5): Promise<
+    Array<{
+      id: string;
+      caseId: string;
+      farmerId: string;
+      woredaId: string;
+      reason: string;
+    }>
+  > {
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        case_id: string;
+        payload: {
+          caseId?: string;
+          farmerId: string;
+          woredaId: string;
+          reason?: string;
+        };
+      }>(
+        `WITH due AS (
+           SELECT j.id
+           FROM crop_reporting.jobs j
+           WHERE j.kind = 'referral'
+             AND (
+               (j.state = 'queued' AND j.next_at <= now())
+               OR (j.state = 'leased' AND j.lease_until < now())
+             )
+           ORDER BY j.next_at ASC
+           LIMIT $1
+           FOR UPDATE OF j SKIP LOCKED
+         )
+         UPDATE crop_reporting.jobs j
+         SET state = 'leased',
+             lease_until = now() + interval '60 seconds'
+         FROM due
+         WHERE j.id = due.id
+         RETURNING j.id, j.case_id, j.payload`,
+        [Math.min(Math.max(limit, 1), 20)],
+      );
+
+      return rows.map((r) => ({
+        id: r.id,
+        caseId: r.payload?.caseId ?? r.case_id,
+        farmerId: r.payload.farmerId,
+        woredaId: r.payload.woredaId,
+        reason: (r.payload.reason ?? 'farmer_requested').trim().slice(0, 200),
+      }));
+    });
+  }
+
+  async requeueReferralJob(jobId: string, errorCode: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE crop_reporting.jobs
+       SET state = 'queued',
+           attempts = attempts + 1,
+           lease_until = NULL,
+           last_error_code = $2,
+           next_at = now() + (LEAST(60, 5 * POWER(2, LEAST(attempts, 4))) * interval '1 second')
+       WHERE id = $1`,
+      [jobId, errorCode],
+    );
+  }
 }

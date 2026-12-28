@@ -55,7 +55,9 @@ services:
   crop-reporting:
     <<: *service
     build: { context: ., dockerfile: Dockerfile, args: { APP: crop-reporting } }
-    environment: { PORT: "3002" }
+    environment:
+      PORT: "3002"
+      CROP_DATABASE_URL: postgres://adip_crop_reporting:${CROP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
     ports: ["127.0.0.1:3002:3002"]
     volumes: [photos:/data/photos]
 
@@ -70,7 +72,9 @@ services:
   expert-review:
     <<: *service
     build: { context: ., dockerfile: Dockerfile, args: { APP: expert-review } }
-    environment: { PORT: "3004" }
+    environment:
+      PORT: "3004"
+      REVIEW_DATABASE_URL: postgres://adip_expert_review:${REVIEW_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
     ports: ["127.0.0.1:3004:3004"]
 
   notifications:
