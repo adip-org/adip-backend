@@ -1,0 +1,10 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "role": "farmer",
+  "fullName": "Demo Farmer A",
+  "phone": "+251900000001",
+  "staffId": null,
+  "woredas": [
+    { "id": "00000000-0000-4000-8000-000000000011", "name": "Ada'a", "zone": "East Shewa", "region": "Oromia" }
+  ]
+}

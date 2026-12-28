@@ -11,7 +11,9 @@ import {
   isAccountStatus,
   type AdminArea,
   type NewUser,
+  type ProfileChanges,
   type UserRecord,
+  type WoredaRef,
 } from './domain/user';
 
 interface UserRow {
@@ -22,11 +24,13 @@ interface UserRow {
   role: string;
   status: string;
   woreda_ids: string[] | null;
+  staff_id: string | null;
 }
 
 // Farmers carry their own woreda; workers carry their current assignments.
 const SELECT_USER = `
   SELECT u.id, u.full_name, u.phone_normalized, u.password_hash, u.role, u.status,
+         u.staff_id,
          CASE
            WHEN u.role = 'farmer' THEN ARRAY_REMOVE(ARRAY[u.woreda_id], NULL)
            ELSE COALESCE(
@@ -129,6 +133,58 @@ export class UsersRepository {
     });
   }
 
+  /** Woreda names for display, alphabetical. Unknown ids are skipped. */
+  async woredaNames(ids: readonly string[]): Promise<WoredaRef[]> {
+    if (ids.length === 0) return [];
+    const { rows } = await this.pool.query<WoredaRef>(
+      `SELECT w.id, w.name, z.name AS zone, r.name AS region
+         FROM auth.admin_areas w
+         LEFT JOIN auth.admin_areas z ON z.id = w.parent_id AND z.level = 'zone'
+         LEFT JOIN auth.admin_areas r ON r.id = z.parent_id AND r.level = 'region'
+        WHERE w.id = ANY($1::uuid[])
+        ORDER BY w.name, w.id`,
+      [ids],
+    );
+    return rows;
+  }
+
+  /**
+   * Applies the user's own profile changes. Only the given fields change.
+   * woredaId is written for farmers only (the service enforces who may send it).
+   * The unique phone constraint, not a pre-check, decides duplicates.
+   */
+  async updateProfile(id: string, changes: ProfileChanges): Promise<void> {
+    try {
+      await this.pool.query(
+        `UPDATE auth.users
+            SET full_name        = COALESCE($2, full_name),
+                phone_normalized = COALESCE($3, phone_normalized),
+                woreda_id        = CASE WHEN role = 'farmer'
+                                        THEN COALESCE($4::uuid, woreda_id)
+                                        ELSE woreda_id END
+          WHERE id = $1`,
+        [
+          id,
+          changes.fullName ?? null,
+          changes.phoneNormalized ?? null,
+          changes.woredaId ?? null,
+        ],
+      );
+    } catch (err) {
+      if ((err as DatabaseError).code === UNIQUE_VIOLATION) {
+        throw new PhoneTakenError();
+      }
+      throw err;
+    }
+  }
+
+  async updatePasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE auth.users SET password_hash = $2 WHERE id = $1`,
+      [id, passwordHash],
+    );
+  }
+
   private async insertUser(
     db: Pool | PoolClient,
     user: NewUser,
@@ -165,6 +221,7 @@ export class UsersRepository {
       role: row.role,
       status: row.status,
       woredaIds: row.woreda_ids ?? [],
+      staffId: row.staff_id,
     };
   }
 }

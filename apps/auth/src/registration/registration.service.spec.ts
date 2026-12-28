@@ -72,6 +72,7 @@ describe('RegistrationService', () => {
             role: created.role,
             status: created.status,
             woredaIds: created.woredaId ? [created.woredaId] : [],
+            staffId: null,
           },
         ),
       ),
