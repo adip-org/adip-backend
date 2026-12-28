@@ -7,7 +7,11 @@ import {
   type AiClient,
   type ReviewClient,
 } from './crop.service';
-import { validatePhotoBuffer } from './photo-storage';
+import {
+  photoPublicId,
+  validatePhotoBuffer,
+  type PhotoStorage,
+} from './photo-storage';
 
 // Valid 1x1 PNG buffer
 const VALID_PNG = Buffer.from(
@@ -27,15 +31,50 @@ describe('validatePhotoBuffer', () => {
 
   it('rejects non-image bytes with 415', () => {
     expect(() => validatePhotoBuffer(Buffer.from('not-an-image'))).toThrow(
-      'Choose a valid JPEG or PNG photo.',
+      'Choose a valid JPEG, PNG, WebP or HEIC photo.',
     );
   });
 
-  it('rejects buffers over 5 MiB with 413', () => {
-    const big = Buffer.alloc(5 * 1024 * 1024 + 1, 0);
+  it('rejects buffers over 15 MiB with 413', () => {
+    const big = Buffer.alloc(15 * 1024 * 1024 + 1, 0);
     expect(() => validatePhotoBuffer(big)).toThrow(
-      'Photo exceeds 5 MiB limit.',
+      'Photo exceeds 15 MiB limit.',
     );
+  });
+
+  it('accepts a large-dimension JPEG (no 1600px intake cap)', () => {
+    // Minimal JPEG: SOI, APP0, SOF0 with 4032x3024, EOI.
+    const jpeg = Buffer.from([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
+      0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xc0, 0x00, 0x11,
+      0x08, 0x0b, 0xd0, 0x0f, 0xc0, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01,
+      0x03, 0x11, 0x01, 0xff, 0xd9,
+    ]);
+    const res = validatePhotoBuffer(jpeg);
+    expect(res.mime).toBe('image/jpeg');
+    expect(res.width).toBe(4032);
+    expect(res.height).toBe(3024);
+  });
+
+  it('accepts WebP (VP8X) and HEIC by sniffing the header', () => {
+    const webp = Buffer.alloc(30);
+    webp.write('RIFF', 0, 'ascii');
+    webp.write('WEBP', 8, 'ascii');
+    webp.write('VP8X', 12, 'ascii');
+    webp.writeUIntLE(1919, 24, 3); // width - 1
+    webp.writeUIntLE(1079, 27, 3); // height - 1
+    const webpRes = validatePhotoBuffer(webp);
+    expect(webpRes.mime).toBe('image/webp');
+    expect(webpRes.width).toBe(1920);
+    expect(webpRes.height).toBe(1080);
+
+    const heic = Buffer.alloc(24);
+    heic.writeUInt32BE(24, 0);
+    heic.write('ftyp', 4, 'ascii');
+    heic.write('heic', 8, 'ascii');
+    const heicRes = validatePhotoBuffer(heic);
+    expect(heicRes.mime).toBe('image/heic');
+    expect(heicRes.width).toBe(0); // stored dims come from Cloudinary
   });
 });
 
@@ -81,8 +120,10 @@ describe('CropService', () => {
         caseId,
         farmerId: farmerUser.id,
         woredaId: woredaA,
-        storageKey: 'key.png',
-        mime: 'image/png',
+        publicId: 'adip/cases/case/photo-1',
+        secureUrl:
+          'https://res.cloudinary.com/demo/image/upload/adip/cases/case/photo-1.jpg',
+        mime: 'image/jpeg',
       }),
       requestManualReferral: jest.fn(),
     } as unknown as CropRepository;
@@ -95,9 +136,7 @@ describe('CropService', () => {
       }),
     };
 
-    const config = new ConfigService({
-      PHOTO_STORAGE_DIR: './tmp-photos-test',
-    });
+    const config = new ConfigService({});
     return {
       service: new CropService(repo, config, identity),
       repo,
@@ -348,5 +387,179 @@ describe('CropService', () => {
         role: 'farmer',
       }),
     ).rejects.toThrow(NotFoundError);
+  });
+
+  describe('uploadPhoto with Cloudinary storage', () => {
+    const storedFor = (publicId: string) => ({
+      publicId,
+      secureUrl: `https://res.cloudinary.com/demo/image/upload/${publicId}.jpg`,
+      mime: 'image/jpeg' as const,
+      bytes: 1234,
+      width: 1600,
+      height: 1200,
+    });
+
+    const makeUploadService = () => {
+      const { repo } = makeService();
+      const checkPhotoUpload = jest.fn().mockResolvedValue(null);
+      const attachPhotoAndQueueAssessment = jest
+        .fn()
+        .mockImplementation(
+          (_caseId: string, _farmerId: string, _key: string, photoId: string) =>
+            Promise.resolve({
+              id: caseId,
+              cropName: 'Maize',
+              symptoms: '',
+              status: 'submitted',
+              photoId,
+              referralPending: false,
+              assessment: null,
+              workerReply: null,
+              createdAt: '2026-12-09T09:00:00.000Z',
+              referredAt: null,
+            }),
+        );
+      Object.assign(repo, { checkPhotoUpload, attachPhotoAndQueueAssessment });
+      const upload = jest.fn<
+        Promise<ReturnType<typeof storedFor>>,
+        [string, Buffer]
+      >((publicId) => Promise.resolve(storedFor(publicId)));
+      const deletePhoto = jest.fn<Promise<void>, [string]>(() =>
+        Promise.resolve(undefined),
+      );
+      const download = jest.fn<Promise<Buffer>, [string]>(() =>
+        Promise.resolve(Buffer.from('jpeg-bytes')),
+      );
+      const storage: PhotoStorage = {
+        upload,
+        delete: deletePhoto,
+        download,
+      };
+      const service = new CropService(
+        repo,
+        new ConfigService({}),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        storage,
+      );
+      return {
+        service,
+        repo,
+        storage,
+        upload,
+        deletePhoto,
+        download,
+        checkPhotoUpload,
+        attachPhotoAndQueueAssessment,
+      };
+    };
+
+    it('uploads to the deterministic public_id and attaches stored metadata', async () => {
+      const { service, upload, deletePhoto, attachPhotoAndQueueAssessment } =
+        makeUploadService();
+
+      const res = await service.uploadPhoto(
+        caseId,
+        farmerUser,
+        'key-1',
+        VALID_PNG,
+      );
+
+      expect(res.photoId).toBeTruthy();
+      const publicId = photoPublicId(caseId, res.photoId as string);
+      expect(upload).toHaveBeenCalledWith(publicId, VALID_PNG);
+      expect(attachPhotoAndQueueAssessment).toHaveBeenCalledWith(
+        caseId,
+        farmerUser.id,
+        'key-1',
+        res.photoId,
+        storedFor(publicId),
+        expect.objectContaining({ mime: 'image/png' }),
+      );
+      expect(deletePhoto).not.toHaveBeenCalled();
+      // The secure_url never reaches the DTO.
+      expect(JSON.stringify(res)).not.toContain('cloudinary');
+    });
+
+    it('returns an idempotent replay without uploading again', async () => {
+      const { service, upload, checkPhotoUpload } = makeUploadService();
+      const replay = {
+        id: caseId,
+        cropName: 'Maize',
+        symptoms: '',
+        status: 'submitted' as const,
+        photoId: 'photo-1',
+        referralPending: false,
+        assessment: null,
+        workerReply: null,
+        createdAt: '2026-12-09T09:00:00.000Z',
+        referredAt: null,
+      };
+      checkPhotoUpload.mockResolvedValue(replay);
+
+      const res = await service.uploadPhoto(
+        caseId,
+        farmerUser,
+        'key-1',
+        VALID_PNG,
+      );
+
+      expect(res).toBe(replay);
+      expect(upload).not.toHaveBeenCalled();
+    });
+
+    it('deletes the uploaded asset when the DB attach fails', async () => {
+      const { service, upload, deletePhoto, attachPhotoAndQueueAssessment } =
+        makeUploadService();
+      attachPhotoAndQueueAssessment.mockRejectedValue(new Error('constraint'));
+
+      await expect(
+        service.uploadPhoto(caseId, farmerUser, 'key-1', VALID_PNG),
+      ).rejects.toThrow('constraint');
+
+      expect(upload).toHaveBeenCalledTimes(1);
+      const publicId = upload.mock.calls[0][0];
+      expect(publicId).toMatch(
+        new RegExp(`^adip/cases/${caseId}/[0-9a-f-]{36}$`),
+      );
+      expect(deletePhoto).toHaveBeenCalledWith(publicId);
+    });
+
+    it('proxies photo bytes from storage for the owning farmer', async () => {
+      const { service, storage, download } = makeUploadService();
+      const { repo } = makeService();
+      Object.assign(repo, {
+        getPhotoMeta: jest.fn().mockResolvedValue({
+          id: 'photo-1',
+          caseId,
+          farmerId: farmerUser.id,
+          woredaId: woredaA,
+          publicId: 'adip/cases/case/photo-1',
+          secureUrl:
+            'https://res.cloudinary.com/demo/image/upload/adip/cases/case/photo-1.jpg',
+          mime: 'image/jpeg',
+        }),
+      });
+      const withRepo = new CropService(
+        repo,
+        new ConfigService({}),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        storage,
+      );
+      expect(service).toBeDefined();
+
+      const res = await withRepo.getPhotoForUser(caseId, 'photo-1', farmerUser);
+
+      expect(download).toHaveBeenCalledWith(
+        'https://res.cloudinary.com/demo/image/upload/adip/cases/case/photo-1.jpg',
+      );
+      expect(res.buffer).toEqual(Buffer.from('jpeg-bytes'));
+      expect(res.mime).toBe('image/jpeg');
+    });
   });
 });

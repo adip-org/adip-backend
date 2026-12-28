@@ -1,28 +1,77 @@
 import { HttpStatus } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { AppError, NotFoundError } from '@app/common';
+import { AppError } from '@app/common';
 
-export const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MiB
+/**
+ * Crop-photo intake and storage contract.
+ *
+ * Intake is deliberately relaxed for raw phone photos: JPEG, PNG, WebP or
+ * HEIC up to 15 MiB, with no dimension limit. The storage adapter applies a
+ * Cloudinary incoming transformation, so the stored asset is always a JPEG
+ * of at most 1600px on its longest edge. The endpoint, the multipart field
+ * name (`photo`) and the idempotency contract are unchanged.
+ */
+export const MAX_PHOTO_BYTES = 15 * 1024 * 1024; // 15 MiB
 export const MAX_PHOTO_EDGE_PX = 1600;
 
+export type PhotoMime =
+  'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic' | 'image/heif';
+
 export interface ValidatedPhoto {
-  mime: 'image/jpeg' | 'image/png';
+  /** Mime type sniffed from the uploaded bytes (before transformation). */
+  mime: PhotoMime;
+  /** Size of the uploaded bytes. */
+  bytes: number;
+  /** Uploaded dimensions when they can be read cheaply; 0 when unknown (HEIC). */
+  width: number;
+  height: number;
+  /** SHA-256 of the uploaded bytes; doubles as the idempotency request hash. */
+  sha256: string;
+}
+
+/** A photo as stored by the storage adapter (after transformation). */
+export interface StoredPhoto {
+  publicId: string;
+  secureUrl: string;
+  /** Stored assets are always JPEG after the incoming transformation. */
+  mime: 'image/jpeg';
   bytes: number;
   width: number;
   height: number;
-  sha256: string;
+}
+
+/**
+ * Vendor boundary for crop photos. The Cloudinary adapter in
+ * `adapters/cloudinary-photo-storage.ts` is the only implementation;
+ * tests substitute a fake through this token.
+ */
+export interface PhotoStorage {
+  upload(publicId: string, buffer: Buffer): Promise<StoredPhoto>;
+  delete(publicId: string): Promise<void>;
+  download(secureUrl: string): Promise<Buffer>;
+}
+
+export const PHOTO_STORAGE = Symbol('PHOTO_STORAGE');
+
+/** Deterministic Cloudinary public_id for a case photo. */
+export function photoPublicId(caseId: string, photoId: string): string {
+  return `adip/cases/${caseId}/${photoId}`;
+}
+
+const UNSUPPORTED_MESSAGE = 'Choose a valid JPEG, PNG, WebP or HEIC photo.';
+
+function unsupported(): AppError {
+  return new AppError(
+    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+    'UNSUPPORTED_MEDIA',
+    UNSUPPORTED_MESSAGE,
+  );
 }
 
 function parsePngDimensions(buf: Buffer): { width: number; height: number } {
   // PNG IHDR starts at byte 8 (4-byte length, 4-byte 'IHDR', 4-byte width, 4-byte height).
   if (buf.length < 24 || buf.toString('ascii', 12, 16) !== 'IHDR') {
-    throw new AppError(
-      HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-      'UNSUPPORTED_MEDIA',
-      'Choose a valid JPEG or PNG photo.',
-    );
+    throw unsupported();
   }
   return {
     width: buf.readUInt32BE(16),
@@ -65,12 +114,51 @@ function parseJpegDimensions(buf: Buffer): { width: number; height: number } {
     }
     offset += segLen;
   }
-  throw new AppError(
-    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-    'UNSUPPORTED_MEDIA',
-    'Choose a valid JPEG or PNG photo.',
-  );
+  throw unsupported();
 }
+
+function parseWebpDimensions(buf: Buffer): { width: number; height: number } {
+  // RIFF header (12 bytes) then the first chunk FourCC at byte 12.
+  if (buf.length < 21) throw unsupported();
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') {
+    // Extended: canvas width/height are 24-bit little-endian (value + 1).
+    if (buf.length < 30) throw unsupported();
+    return {
+      width: buf.readUIntLE(24, 3) + 1,
+      height: buf.readUIntLE(27, 3) + 1,
+    };
+  }
+  if (chunk === 'VP8L') {
+    // Lossless: 0x2f signature, then 14-bit width-1 and height-1 packed LE.
+    if (buf.length < 25 || buf[20] !== 0x2f) throw unsupported();
+    const bits = buf.readUInt32LE(21);
+    return {
+      width: (bits & 0x3fff) + 1,
+      height: ((bits >> 14) & 0x3fff) + 1,
+    };
+  }
+  if (chunk === 'VP8 ') {
+    // Lossy: 3-byte frame tag, 3-byte magic, then 14-bit dimensions.
+    if (
+      buf.length < 30 ||
+      buf[23] !== 0x9d ||
+      buf[24] !== 0x01 ||
+      buf[25] !== 0x2a
+    ) {
+      throw unsupported();
+    }
+    return {
+      width: buf.readUInt16LE(26) & 0x3fff,
+      height: buf.readUInt16LE(28) & 0x3fff,
+    };
+  }
+  throw unsupported();
+}
+
+// ISO-BMFF major brands for HEIC/HEIF still images (iPhone photos).
+const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx']);
+const HEIF_BRANDS = new Set(['mif1', 'msf1', 'heim', 'heis', 'hevm', 'hevs']);
 
 export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
   if (!buf.length) {
@@ -84,11 +172,11 @@ export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
     throw new AppError(
       HttpStatus.PAYLOAD_TOO_LARGE,
       'PAYLOAD_TOO_LARGE',
-      'Photo exceeds 5 MiB limit.',
+      'Photo exceeds 15 MiB limit.',
     );
   }
 
-  let mime: 'image/jpeg' | 'image/png';
+  let mime: PhotoMime;
   let dims: { width: number; height: number };
 
   if (
@@ -112,25 +200,33 @@ export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
   ) {
     mime = 'image/png';
     dims = parsePngDimensions(buf);
+  } else if (
+    buf.length >= 12 &&
+    buf.toString('ascii', 0, 4) === 'RIFF' &&
+    buf.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    mime = 'image/webp';
+    dims = parseWebpDimensions(buf);
+  } else if (
+    buf.length >= 12 &&
+    buf.toString('ascii', 4, 8) === 'ftyp' &&
+    (HEIC_BRANDS.has(buf.toString('ascii', 8, 12)) ||
+      HEIF_BRANDS.has(buf.toString('ascii', 8, 12)))
+  ) {
+    mime = HEIC_BRANDS.has(buf.toString('ascii', 8, 12))
+      ? 'image/heic'
+      : 'image/heif';
+    // HEIC dimensions live in the ispe box; Cloudinary reports the stored
+    // dimensions after transformation, so they are not parsed here.
+    dims = { width: 0, height: 0 };
   } else {
-    throw new AppError(
-      HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-      'UNSUPPORTED_MEDIA',
-      'Choose a valid JPEG or PNG photo.',
-    );
+    throw unsupported();
   }
 
-  if (
-    dims.width <= 0 ||
-    dims.height <= 0 ||
-    dims.width > MAX_PHOTO_EDGE_PX ||
-    dims.height > MAX_PHOTO_EDGE_PX
-  ) {
-    throw new AppError(
-      HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-      'UNSUPPORTED_MEDIA',
-      'Photo dimensions must be within 1600px.',
-    );
+  if (mime !== 'image/heic' && mime !== 'image/heif') {
+    if (dims.width <= 0 || dims.height <= 0) {
+      throw unsupported();
+    }
   }
 
   const sha256 = createHash('sha256').update(buf).digest('hex');
@@ -141,30 +237,4 @@ export function validatePhotoBuffer(buf: Buffer): ValidatedPhoto {
     height: dims.height,
     sha256,
   };
-}
-
-export async function writePhotoAtomic(
-  storageDir: string,
-  storageKey: string,
-  buf: Buffer,
-): Promise<void> {
-  await mkdir(storageDir, { recursive: true });
-  const target = join(storageDir, storageKey);
-  const tmp = `${target}.tmp-${Date.now()}`;
-  await writeFile(tmp, buf);
-  await rename(tmp, target);
-}
-
-export async function readPhotoFile(
-  storageDir: string,
-  storageKey: string,
-): Promise<Buffer> {
-  try {
-    return await readFile(join(storageDir, storageKey));
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-      throw new NotFoundError();
-    }
-    throw err;
-  }
 }

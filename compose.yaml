@@ -57,7 +57,6 @@ services:
     build: { context: ., dockerfile: Dockerfile, args: { APP: crop-reporting } }
     environment: { PORT: "3002" }
     ports: ["127.0.0.1:3002:3002"]
-    volumes: [photos:/data/photos]
 
   ai-assessment:
     <<: *service
@@ -87,4 +86,3 @@ services:
 
 volumes:
   pgdata:
-  photos:
