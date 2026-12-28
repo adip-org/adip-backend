@@ -72,7 +72,12 @@ export class WorkerService {
     );
     const items: ReferralDto[] = [];
     for (const row of page.rows) {
-      items.push(await this.hydrate(user.id, row));
+      try {
+        items.push(await this.hydrate(user.id, row));
+      } catch (err) {
+        // A case removed from crop reporting must not empty the whole queue.
+        if (!(err instanceof NotFoundError)) throw err;
+      }
     }
     return { items, nextCursor: page.nextCursor };
   }

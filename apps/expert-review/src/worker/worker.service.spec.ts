@@ -66,6 +66,7 @@ describe('WorkerService', () => {
 
   function makeService(woredaId: string) {
     const repo = {
+      list: jest.fn(),
       getById: jest.fn().mockResolvedValue({
         id: referralId,
         caseId,
@@ -100,6 +101,25 @@ describe('WorkerService', () => {
     );
     return { service, repo, crop, dispatcher };
   }
+
+  it('keeps accessible cases when a queue entry has no visible crop case', async () => {
+    const { service, repo, crop } = makeService(woredaA);
+    const row = {
+      id: referralId,
+      caseId,
+      woredaId: woredaA,
+      createdAt: new Date(),
+      reply: null,
+    };
+    repo.list.mockResolvedValue({ rows: [row, row], nextCursor: 'next' });
+    crop.getCase.mockRejectedValueOnce(new NotFoundError());
+    const page = await service.list(
+      { id: workerId, role: 'extension_worker' },
+      {},
+    );
+    expect(page.items).toHaveLength(1);
+    expect(page.nextCursor).toBe('next');
+  });
 
   it('hides a referral outside the worker’s current woredas', async () => {
     const { service, crop } = makeService(otherWoreda);
