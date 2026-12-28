@@ -92,6 +92,9 @@ export class CaseViewDto {
 }
 
 export class ReferralDto {
+  @ApiProperty()
+  reason!: string;
+
   @ApiProperty({ format: 'uuid' })
   id!: string;
 

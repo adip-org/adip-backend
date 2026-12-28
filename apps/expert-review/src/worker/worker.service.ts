@@ -152,6 +152,7 @@ export class WorkerService {
       id: row.id,
       caseId: row.caseId,
       woredaId: row.woredaId,
+      reason: row.reason,
       createdAt: row.createdAt.toISOString(),
       case: withLocalReply(cropCase, row),
     };
