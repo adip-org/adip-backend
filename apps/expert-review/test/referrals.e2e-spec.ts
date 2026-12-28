@@ -241,6 +241,71 @@ describe('expert-review referrals (real PostgreSQL)', () => {
     expect(outbox.rows[0]?.n).toBe(1);
   });
 
+  it('returns a stored reply to crop reporting through the internal lookup', async () => {
+    const caseId = randomUUID();
+    caseIds.push(caseId);
+    const created = await request(app.getHttpServer())
+      .post('/v1/internal/referrals')
+      .set('x-service-token', cropToken)
+      .send({
+        caseId,
+        farmerId,
+        woredaId: woredaA,
+        reason: 'farmer_requested',
+      })
+      .expect(200);
+    const reply = await request(app.getHttpServer())
+      .post(`/v1/worker/referrals/${readId(created.body)}/reply`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .set('Idempotency-Key', 'reply-lookup-1')
+      .send({ action: 'advise', message: 'Water the rows in the morning.' })
+      .expect(200);
+    const replyId = readId(reply.body);
+
+    const found = await request(app.getHttpServer())
+      .get(`/v1/internal/replies/${replyId}`)
+      .set('x-service-token', cropToken)
+      .expect(200);
+    expect(found.body).toEqual({
+      id: replyId,
+      action: 'advise',
+      message: 'Water the rows in the morning.',
+      createdAt: readCreatedAt(reply.body),
+      caseId,
+    });
+  });
+
+  it('hides an unknown reply from the internal lookup', async () => {
+    await request(app.getHttpServer())
+      .get('/v1/internal/replies/00000000-0000-4000-8000-000000000099')
+      .set('x-service-token', cropToken)
+      .expect(404);
+  });
+
+  it('rejects an internal reply lookup with no token or the wrong caller', async () => {
+    const replyId = '00000000-0000-4000-8000-000000000099';
+    await request(app.getHttpServer())
+      .get(`/v1/internal/replies/${replyId}`)
+      .expect(401);
+
+    const config = app.get(ConfigService);
+    const reviewToken = tokenFor(
+      'expert-review',
+      config.get<string>('INTERNAL_SERVICE_CREDENTIALS', ''),
+    );
+    await request(app.getHttpServer())
+      .get(`/v1/internal/replies/${replyId}`)
+      .set('x-service-token', reviewToken)
+      .expect(403);
+  });
+
+  it('rejects an internal reply lookup with an invalid reply id', async () => {
+    await request(app.getHttpServer())
+      .get('/v1/internal/replies/not-a-uuid')
+      .set('x-service-token', cropToken)
+      .expect(400);
+  });
+
   it('rejects a reply body that misses the contract fields', async () => {
     const caseId = randomUUID();
     caseIds.push(caseId);
@@ -272,6 +337,17 @@ function readId(body: unknown): string {
   const id = body.id;
   if (typeof id !== 'string') throw new Error('response id is not a string');
   return id;
+}
+
+function readCreatedAt(body: unknown): string {
+  if (!body || typeof body !== 'object' || !('createdAt' in body)) {
+    throw new Error('response is missing createdAt');
+  }
+  const createdAt = body.createdAt;
+  if (typeof createdAt !== 'string') {
+    throw new Error('response createdAt is not a string');
+  }
+  return createdAt;
 }
 
 function hasFieldErrors(body: unknown): boolean {

@@ -75,7 +75,9 @@ services:
   notifications:
     <<: *service
     build: { context: ., dockerfile: Dockerfile, args: { APP: notifications } }
-    environment: { PORT: "3005" }
+    environment:
+      PORT: "3005"
+      NOTIFICATION_DATABASE_URL: postgres://adip_notifications:${NOTIFICATION_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-adip}
     ports: ["127.0.0.1:3005:3005"]
 
   report-management:

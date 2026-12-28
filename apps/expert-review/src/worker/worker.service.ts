@@ -17,6 +17,7 @@ import {
   ReplyDto,
   ReplyInputDto,
 } from './dto/worker.dto';
+import { OutboxDispatcher } from './outbox.dispatcher';
 import {
   ReferralRecord,
   StoredMutation,
@@ -56,6 +57,7 @@ export class WorkerService {
     private readonly repo: WorkerRepository,
     @Inject(IDENTITY_ADAPTER) private readonly identity: IdentityAdapter,
     @Inject(CROP_CASE_ADAPTER) private readonly crop: CropCaseAdapter,
+    private readonly outbox: OutboxDispatcher,
   ) {}
 
   async list(
@@ -70,7 +72,12 @@ export class WorkerService {
     );
     const items: ReferralDto[] = [];
     for (const row of page.rows) {
-      items.push(await this.hydrate(user.id, row));
+      try {
+        items.push(await this.hydrate(user.id, row));
+      } catch (err) {
+        // A case removed from crop reporting must not empty the whole queue.
+        if (!(err instanceof NotFoundError)) throw err;
+      }
     }
     return { items, nextCursor: page.nextCursor };
   }
@@ -81,6 +88,12 @@ export class WorkerService {
     if (!row || !info.woredaIds.includes(row.woredaId))
       throw new NotFoundError();
     return this.hydrate(user.id, row);
+  }
+
+  async getInternalReply(replyId: string): Promise<ReplyDto> {
+    const reply = await this.repo.getReplyById(replyId);
+    if (!reply) throw new NotFoundError();
+    return reply;
   }
 
   async reply(
@@ -104,9 +117,12 @@ export class WorkerService {
       stored,
       requestHash,
     });
-    if (decision.kind === 'replay') return decision.reply;
+    if (decision.kind === 'replay') {
+      await this.tryDeliver(decision.reply.id);
+      return decision.reply;
+    }
     if (decision.kind === 'conflict') throw new ConflictError();
-    return this.repo.commitReply({
+    const reply = await this.repo.commitReply({
       referralId,
       workerId: user.id,
       woredaIds: info.woredaIds,
@@ -115,6 +131,16 @@ export class WorkerService {
       action: body.action,
       message: body.message,
     });
+    await this.tryDeliver(reply.id);
+    return reply;
+  }
+
+  private async tryDeliver(replyId: string): Promise<void> {
+    try {
+      await this.outbox.deliverReply(replyId);
+    } catch {
+      // The reply is already stored. The dispatcher retries later.
+    }
   }
 
   private async hydrate(

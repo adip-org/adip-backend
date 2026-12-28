@@ -6,7 +6,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { randomUUID } from 'node:crypto';
 import { configureApp, PG_POOL } from '@app/common';
-import type { Pool } from 'pg';
+import { Client, type Pool } from 'pg';
 import { CropReportingModule } from '../src/crop-reporting.module';
 import {
   IDENTITY_CLIENT,
@@ -128,14 +128,30 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
   });
 
   afterAll(async () => {
-    for (const id of createdCaseIds) {
-      await pool.query('DELETE FROM crop_reporting.jobs WHERE case_id = $1', [
-        id,
-      ]);
-      await pool.query('DELETE FROM crop_reporting.photos WHERE case_id = $1', [
-        id,
-      ]);
-      await pool.query('DELETE FROM crop_reporting.cases WHERE id = $1', [id]);
+    const cleanup = new Client({
+      connectionString: process.env.MIGRATION_DATABASE_URL,
+    });
+    await cleanup.connect();
+    try {
+      for (const id of createdCaseIds) {
+        await cleanup.query(
+          'DELETE FROM crop_reporting.jobs WHERE case_id = $1',
+          [id],
+        );
+        await cleanup.query(
+          'DELETE FROM crop_reporting.photos WHERE case_id = $1',
+          [id],
+        );
+        await cleanup.query('DELETE FROM crop_reporting.cases WHERE id = $1', [
+          id,
+        ]);
+      }
+      await cleanup.query(
+        'DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)',
+        [farmerAId, farmerBId],
+      );
+    } finally {
+      await cleanup.end();
     }
     await pool.query(
       'DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)',
