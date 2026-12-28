@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.2.0
+  version: 0.2.1
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
-    public exposure.
+    public exposure. v0.2.1 adds required reason field to Referral.
 paths:
   /auth/login/password:
     post:
@@ -2410,6 +2410,9 @@ components:
       type: object
       properties:
         id: *id003
+        reason:
+          type: string
+          description: Reason recorded when the case was referred for review.
         caseId: *id003
         woredaId: *id003
         createdAt: *id004
@@ -2417,6 +2420,7 @@ components:
           $ref: '#/components/schemas/Case'
       required:
       - id
+      - reason
       - caseId
       - woredaId
       - createdAt

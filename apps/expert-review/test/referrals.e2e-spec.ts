@@ -193,6 +193,20 @@ describe('expert-review referrals (real PostgreSQL)', () => {
       })
       .expect(200);
     const referralId = readId(created.body);
+    const detail = await request(app.getHttpServer())
+      .get(`/v1/worker/referrals/${referralId}`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({ reason: 'farmer_requested' });
+
+    const list = await request(app.getHttpServer())
+      .get('/v1/worker/referrals')
+      .set('Authorization', `Bearer ${workerToken}`)
+      .expect(200);
+    const listed = (
+      list.body as { items: Array<{ id: string; reason: string }> }
+    ).items.find((item) => item.id === referralId);
+    expect(listed).toMatchObject({ reason: 'farmer_requested' });
     const replyBody = { action: 'advise', message: 'Check the lower leaves.' };
 
     const first = await request(app.getHttpServer())

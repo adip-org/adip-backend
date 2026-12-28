@@ -23,6 +23,7 @@ export interface ReferralRecord {
   caseId: string;
   farmerId: string;
   woredaId: string;
+  reason: string;
   status: 'open' | 'answered';
   createdAt: Date;
   reply: StoredReply | null;
@@ -48,6 +49,7 @@ interface ReferralSqlRow {
   case_id: string;
   farmer_id: string;
   woreda_id: string;
+  reason: string;
   status: 'open' | 'answered';
   created_at: Date;
   reply_id: string | null;
@@ -57,7 +59,7 @@ interface ReferralSqlRow {
 }
 
 const REFERRAL_SELECT = `
-  SELECT r.id, r.case_id, r.farmer_id, r.woreda_id, r.status, r.created_at,
+  SELECT r.id, r.case_id, r.farmer_id, r.woreda_id, r.reason, r.status, r.created_at,
          p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at
   FROM expert_review.referrals r
   LEFT JOIN expert_review.replies p ON p.referral_id = r.id
@@ -97,6 +99,7 @@ function mapRow(row: ReferralSqlRow): ReferralRecord {
     caseId: row.case_id,
     farmerId: row.farmer_id,
     woredaId: row.woreda_id,
+    reason: row.reason,
     status: row.status,
     createdAt: row.created_at,
     reply:

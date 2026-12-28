@@ -26,6 +26,7 @@ const callers = ['crop-reporting', 'ai-assessment', 'expert-review', 'notificati
 const values = {
   POSTGRES_PASSWORD: secret(),
   AUTH_DB_PASSWORD: secret(),
+  CROP_DB_PASSWORD: secret(),
   AI_DB_PASSWORD: secret(),
   REVIEW_DB_PASSWORD: secret(),
   NOTIFICATION_DB_PASSWORD: secret(),
