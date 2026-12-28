@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.3.0
+  version: 0.4.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
-    own-profile operations (/me/profile, /me/password).
+    own-profile operations (/me/profile, /me/password). v0.4.0 adds FCM device
+    tokens for OS push (/notifications/device-tokens, CR-004).
 paths:
   /auth/login/password:
     post:
@@ -2029,6 +2030,85 @@ paths:
       parameters:
       - *id001
       - *id002
+  /notifications/device-tokens:
+    put:
+      operationId: notifications_put_device_tokens
+      tags:
+      - notifications
+      description: >-
+        CR-004. Registers the signed-in farmer's FCM token for OS push, or moves
+        it from another account that used the same device. Idempotent. The
+        server keeps the 10 newest tokens per user.
+      servers:
+      - url: http://localhost:3005/v1
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRegistration'
+      responses:
+        '204':
+          description: Registered
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a farmer)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+  /notifications/device-tokens/{token}:
+    delete:
+      operationId: notifications_delete_device_tokens_token
+      tags:
+      - notifications
+      description: >-
+        CR-004. Removes this device's token on sign-out. Idempotent; a token
+        owned by another user is left alone and still answers 204.
+      servers:
+      - url: http://localhost:3005/v1
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        description: URL-encoded FCM registration token.
+        schema:
+          type: string
+          maxLength: 4096
+      responses:
+        '204':
+          description: Removed (or was not registered)
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a farmer)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
   /notifications/{notificationId}/read:
     post:
       operationId: notifications_post_notifications_notificationId_read
@@ -2354,6 +2434,29 @@ components:
       description: Distinct per-caller token; route allowlist and caller identity
         verified by receiver.
   schemas:
+    DeviceTokenRegistration:
+      type: object
+      description: >-
+        CR-004. Push payloads carry only generic text ("Expert replied" /
+        "Your crop report has a reply.") and data {caseId, notificationId};
+        never symptoms, advice, phone numbers or photos. Android channel id:
+        expert_replies.
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: FCM registration token; no whitespace.
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+          - web
+      required:
+      - token
+      - platform
+      additionalProperties: false
     WoredaRef:
       type: object
       properties:
