@@ -10,6 +10,8 @@ import {
   JWT_ISSUER_DEFAULT,
   configModule,
 } from '@app/common';
+import { ProfileController } from './profile/profile.controller';
+import { ProfileService } from './profile/profile.service';
 import { RegistrationController } from './registration/registration.controller';
 import { RegistrationService } from './registration/registration.service';
 import { SessionsController } from './sessions/sessions.controller';
@@ -22,7 +24,7 @@ import {
 import { InternalUsersController } from './users/internal-users.controller';
 import { UsersRepository } from './users/users.repository';
 
-/** auth service (owner: Habib): login, sign-up, /me, logout, internal identity lookup. */
+/** auth service (owner: Habib): login, sign-up, /me, own profile, logout, internal identity lookup. */
 @Module({
   imports: [
     configModule(['AUTH_DATABASE_URL', 'JWT_PRIVATE_KEY', 'JWT_PUBLIC_KEY']),
@@ -34,12 +36,14 @@ import { UsersRepository } from './users/users.repository';
   controllers: [
     SessionsController,
     RegistrationController,
+    ProfileController,
     InternalUsersController,
   ],
   providers: [
     UsersRepository,
     SessionsService,
     RegistrationService,
+    ProfileService,
     {
       provide: TOKEN_CONFIG,
       inject: [ConfigService],

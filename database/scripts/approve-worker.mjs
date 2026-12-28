@@ -5,6 +5,7 @@
 //
 //   npm run auth:pending                     list workers waiting for approval
 //   npm run auth:approve -- 0922334455       approve one: active + assigned to the woreda they asked for
+//   npm run auth:approve -- 0922334455 EW-0042   same, and record the office staff ID (shown on E05)
 //
 // Uses MIGRATION_DATABASE_URL from .env (owner role).
 import { readFileSync, existsSync } from 'node:fs';
@@ -48,12 +49,14 @@ try {
   } else {
     const phone = normalizePhone(arg);
     if (!phone) throw new Error('Give the worker phone number, e.g. 0922334455');
+    const staffId = process.argv[3]?.trim() || null;
+    if (staffId && staffId.length > 64) throw new Error('Staff ID is at most 64 characters');
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `UPDATE auth.users SET status = 'active'
+      `UPDATE auth.users SET status = 'active', staff_id = COALESCE($2, staff_id)
         WHERE phone_normalized = $1 AND role = 'extension_worker' AND status = 'pending_approval'
         RETURNING id, requested_woreda_id, full_name`,
-      [phone],
+      [phone, staffId],
     );
     if (!rows.length) throw new Error(`No pending extension worker with phone ${phone}`);
     await client.query(

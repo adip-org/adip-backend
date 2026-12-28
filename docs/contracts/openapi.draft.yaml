@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.2.1
+  version: 0.3.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
-    public exposure. v0.2.1 adds required reason field to Referral.
+    public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
+    own-profile operations (/me/profile, /me/password).
 paths:
   /auth/login/password:
     post:
@@ -223,6 +224,133 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-roles: []
+  /me/profile:
+    get:
+      operationId: auth_get_me_profile
+      tags:
+      - auth
+      description: The signed-in user's own account details (F06 farmer, E05 extension worker). v0.3.0.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      - extension_worker
+    patch:
+      operationId: auth_patch_me_profile
+      tags:
+      - auth
+      description: Change own profile. Omitted fields are kept. Farmers may change fullName, phone, woredaId; extension workers fullName and phone only (woredaId → 400 fieldErrors.woredaId). Duplicate phone → 409 PHONE_TAKEN. Absolute values, no Idempotency-Key. v0.3.0.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (PHONE_TAKEN)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      - extension_worker
+  /me/password:
+    post:
+      operationId: auth_post_me_password
+      tags:
+      - auth
+      description: Change own password (F08, E07). Wrong currentPassword → 400 fieldErrors.currentPassword (never 401, so the session survives). Rate-limited 5/min. Existing access tokens stay valid until they expire. v0.3.0.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+      responses:
+        '204':
+          description: Password changed
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      - extension_worker
   /internal/users/{userId}:
     get:
       operationId: auth_get_internal_users_userId
@@ -2226,6 +2354,98 @@ components:
       description: Distinct per-caller token; route allowlist and caller identity
         verified by receiver.
   schemas:
+    WoredaRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        zone:
+          type:
+          - string
+          - 'null'
+          description: Parent zone name.
+        region:
+          type:
+          - string
+          - 'null'
+          description: Region name (the zone's parent).
+      required:
+      - id
+      - name
+      - zone
+      - region
+      additionalProperties: false
+    Profile:
+      type: object
+      description: Own account only (GET/PATCH /me/profile). Never returned for another user.
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - farmer
+          - extension_worker
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          description: E.164, e.g. +251911223344
+          pattern: ^+251[79][0-9]{8}$
+        staffId:
+          type:
+          - string
+          - 'null'
+          description: Extension workers, set by the office. Farmers always null.
+        woredas:
+          type: array
+          description: Farmer own woreda; extension worker assigned woredas. Alphabetical.
+          items:
+            $ref: '#/components/schemas/WoredaRef'
+      required:
+      - id
+      - role
+      - fullName
+      - phone
+      - staffId
+      - woredas
+      additionalProperties: false
+    ProfileUpdate:
+      type: object
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          description: Ethiopian mobile in any common format; stored as E.164
+        woredaId:
+          type: string
+          format: uuid
+          description: Farmers only; a woreda (level 3) from GET /auth/areas
+      additionalProperties: false
+    PasswordChange:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+      required:
+      - currentPassword
+      - newPassword
+      additionalProperties: false
     Error:
       type: object
       properties:

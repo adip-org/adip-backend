@@ -24,6 +24,42 @@ export interface UserRecord {
   status: AccountStatus;
   /** Farmer: their own woreda. Extension worker: currently assigned woredas. */
   woredaIds: string[];
+  /** Extension workers: office-issued staff ID, when the office has set one. */
+  staffId: string | null;
+}
+
+/** One woreda with its display name and parents (profile screens). */
+export interface WoredaRef {
+  id: string;
+  name: string;
+  /** Parent zone name; null for a woreda without a seeded parent. */
+  zone: string | null;
+  /** Grandparent region name; null when the chain is incomplete. */
+  region: string | null;
+}
+
+/**
+ * The signed-in user's own account details (GET /me/profile, F06/E05).
+ * Only ever returned to the account owner.
+ */
+export interface ProfileView {
+  id: string;
+  role: Role;
+  fullName: string;
+  /** E.164, e.g. +251911223344. */
+  phone: string;
+  /** Workers: office-issued staff ID or null. Farmers: always null. */
+  staffId: string | null;
+  /** Farmer: their woreda. Worker: currently assigned woredas. Alphabetical. */
+  woredas: WoredaRef[];
+}
+
+/** Fields a user may change on their own profile. Undefined = keep. */
+export interface ProfileChanges {
+  fullName?: string;
+  phoneNormalized?: string;
+  /** Farmers only. */
+  woredaId?: string;
 }
 
 /** Public identity shape (OpenAPI `User` / `Identity`). No phone, no hash. */
