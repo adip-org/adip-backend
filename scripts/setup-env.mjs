@@ -28,6 +28,7 @@ const values = {
   AUTH_DB_PASSWORD: secret(),
   AI_DB_PASSWORD: secret(),
   REVIEW_DB_PASSWORD: secret(),
+  NOTIFICATION_DB_PASSWORD: secret(),
   JWT_PRIVATE_KEY: oneLine(privateKey),
   JWT_PUBLIC_KEY: oneLine(publicKey),
   INTERNAL_SERVICE_CREDENTIALS: callers.map((c) => `${c}:${secret()}`).join(','),

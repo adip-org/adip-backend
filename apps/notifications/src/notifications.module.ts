@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
-import { AuthVerifierModule, HealthModule, configModule } from '@app/common';
+import {
+  AuthVerifierModule,
+  DatabaseModule,
+  HealthModule,
+  configModule,
+} from '@app/common';
 import { InternalNotificationsController } from './notifications/internal-notifications.controller';
 import { NotificationsController } from './notifications/notifications.controller';
-import {
-  InMemoryNotificationsRepository,
-  NotificationsRepository,
-} from './notifications/notifications.repository';
+import { NotificationsRepository } from './notifications/notifications.repository';
+import { PgNotificationsRepository } from './notifications/pg-notifications.repository';
 import { NotificationsService } from './notifications/notifications.service';
 
 /**
@@ -14,7 +17,8 @@ import { NotificationsService } from './notifications/notifications.service';
  */
 @Module({
   imports: [
-    configModule([]),
+    configModule(['NOTIFICATION_DATABASE_URL', 'JWT_PUBLIC_KEY']),
+    DatabaseModule.forService('NOTIFICATION_DATABASE_URL'),
     AuthVerifierModule,
     HealthModule.forService('notifications'),
   ],
@@ -23,7 +27,7 @@ import { NotificationsService } from './notifications/notifications.service';
     NotificationsService,
     {
       provide: NotificationsRepository,
-      useClass: InMemoryNotificationsRepository,
+      useClass: PgNotificationsRepository,
     },
   ],
 })
