@@ -674,7 +674,7 @@ describe('CropService', () => {
       (repo as unknown as Record<string, jest.Mock>).getCaseForFarmer =
         getCaseForFarmer;
       (repo as unknown as Record<string, jest.Mock>).deleteCase = deleteCase;
-      (repo.updateCase as jest.Mock).mockResolvedValue({
+      const updateCase = (repo.updateCase as jest.Mock).mockResolvedValue({
         ...baseCase,
         symptoms: 'More spots',
       });
@@ -684,10 +684,11 @@ describe('CropService', () => {
         getReferralState: jest.fn().mockResolvedValue(state),
         cancelReferral,
       };
+      const deletePhoto = jest.fn().mockResolvedValue(undefined);
       const storage: PhotoStorage = {
         upload: jest.fn(),
         download: jest.fn(),
-        delete: jest.fn().mockResolvedValue(undefined),
+        delete: deletePhoto,
       };
       const service = new CropService(
         repo,
@@ -698,11 +699,11 @@ describe('CropService', () => {
         undefined,
         storage,
       );
-      return { service, repo, cancelReferral, deleteCase, storage };
+      return { service, updateCase, cancelReferral, deleteCase, deletePhoto };
     };
 
     it('allows editing symptoms while the referral is unopened', async () => {
-      const { service, repo } = makeEditService({
+      const { service, updateCase } = makeEditService({
         exists: true,
         status: 'open',
         opened: false,
@@ -711,11 +712,11 @@ describe('CropService', () => {
         symptoms: 'More spots',
       });
       expect(res.symptoms).toBe('More spots');
-      expect(repo.updateCase).toHaveBeenCalled();
+      expect(updateCase).toHaveBeenCalled();
     });
 
     it('rejects editing after a worker opened the referral', async () => {
-      const { service, repo } = makeEditService({
+      const { service, updateCase } = makeEditService({
         exists: true,
         status: 'open',
         opened: true,
@@ -723,19 +724,20 @@ describe('CropService', () => {
       await expect(
         service.updateCase(caseId, farmerUser, { symptoms: 'More spots' }),
       ).rejects.toThrow(ConflictError);
-      expect(repo.updateCase).not.toHaveBeenCalled();
+      expect(updateCase).not.toHaveBeenCalled();
     });
 
     it('deletes by cancelling the referral first, then the case and photo', async () => {
-      const { service, cancelReferral, deleteCase, storage } = makeEditService({
-        exists: true,
-        status: 'open',
-        opened: false,
-      });
+      const { service, cancelReferral, deleteCase, deletePhoto } =
+        makeEditService({
+          exists: true,
+          status: 'open',
+          opened: false,
+        });
       await service.deleteCase(caseId, farmerUser);
       expect(cancelReferral).toHaveBeenCalledWith(caseId);
       expect(deleteCase).toHaveBeenCalledWith(caseId, farmerUser.id);
-      expect(storage.delete).toHaveBeenCalledWith('adip/cases/case/photo-1');
+      expect(deletePhoto).toHaveBeenCalledWith('adip/cases/case/photo-1');
       expect(cancelReferral.mock.invocationCallOrder[0]).toBeLessThan(
         deleteCase.mock.invocationCallOrder[0],
       );

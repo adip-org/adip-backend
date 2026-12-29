@@ -35,16 +35,18 @@ describe('ReferralService', () => {
       status: 'cancelled' as const,
       opened: false,
     };
+    const stateForCase = jest.fn().mockResolvedValue(state);
+    const cancelForCase = jest.fn().mockResolvedValue(cancelled);
     const repo = {
       createOrGet: jest.fn(),
-      stateForCase: jest.fn().mockResolvedValue(state),
-      cancelForCase: jest.fn().mockResolvedValue(cancelled),
+      stateForCase,
+      cancelForCase,
     } as unknown as ReferralRepository;
     const service = new ReferralService(repo);
 
     await expect(service.stateForCase(caseId)).resolves.toEqual(state);
     await expect(service.cancelForCase(caseId)).resolves.toEqual(cancelled);
-    expect(repo.stateForCase).toHaveBeenCalledWith(caseId);
-    expect(repo.cancelForCase).toHaveBeenCalledWith(caseId);
+    expect(stateForCase).toHaveBeenCalledWith(caseId);
+    expect(cancelForCase).toHaveBeenCalledWith(caseId);
   });
 });
