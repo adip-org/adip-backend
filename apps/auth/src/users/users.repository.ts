@@ -185,6 +185,15 @@ export class UsersRepository {
     );
   }
 
+  /** When the account was created (own-account export, CR-015). */
+  async findCreatedAt(id: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ created_at: Date }>(
+      `SELECT created_at FROM auth.users WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ? rows[0].created_at.toISOString() : null;
+  }
+
   private async insertUser(
     db: Pool | PoolClient,
     user: NewUser,

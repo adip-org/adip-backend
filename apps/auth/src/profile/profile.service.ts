@@ -4,6 +4,7 @@ import { UnauthenticatedError, ValidationError } from '@app/common';
 import { BCRYPT_ROUNDS } from '../sessions/sessions.service';
 import { normalizePhone } from '../users/domain/phone';
 import type {
+  AccountExportView,
   ProfileChanges,
   ProfileView,
   UserRecord,
@@ -73,6 +74,27 @@ export class ProfileService {
       await this.users.updateProfile(user.id, changes);
     }
     return this.getProfile(user.id);
+  }
+
+  /**
+   * GET /me/export (CR-015): everything auth holds about the signed-in
+   * user, as one JSON document. Other services' data (cases, photos,
+   * referrals, notifications) is not included yet; the design for a
+   * full export and for account deletion is in
+   * docs/features/account-deletion-export.md.
+   */
+  async exportAccount(userId: string): Promise<AccountExportView> {
+    const user = await this.activeUser(userId);
+    const createdAt = await this.users.findCreatedAt(user.id);
+    if (!createdAt) throw new UnauthenticatedError();
+    return {
+      exportedAt: new Date().toISOString(),
+      account: {
+        ...(await this.toView(user)),
+        status: user.status,
+        createdAt,
+      },
+    };
   }
 
   /** POST /me/password: needs the current password; 204 on success. */

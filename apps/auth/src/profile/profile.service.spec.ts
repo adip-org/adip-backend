@@ -30,6 +30,7 @@ describe('ProfileService', () => {
       | 'woredaNames'
       | 'updateProfile'
       | 'updatePasswordHash'
+      | 'findCreatedAt'
     >
   >;
   let service: ProfileService;
@@ -87,6 +88,7 @@ describe('ProfileService', () => {
         return Promise.resolve();
       }),
       updatePasswordHash: jest.fn().mockResolvedValue(undefined),
+      findCreatedAt: jest.fn().mockResolvedValue('2026-12-13T00:00:00.000Z'),
     };
     service = new ProfileService(repo as unknown as UsersRepository, 4);
   });
@@ -229,6 +231,42 @@ describe('ProfileService', () => {
         }),
       );
       expect(Object.keys(errors ?? {})).toEqual(['newPassword']);
+    });
+  });
+  describe('exportAccount (CR-015)', () => {
+    it('exports the signed-in farmer account, with no password hash', async () => {
+      const data = await service.exportAccount(FARMER_A);
+      expect(data.account).toMatchObject({
+        id: FARMER_A,
+        role: 'farmer',
+        status: 'active',
+        fullName: 'Demo Farmer A',
+        phone: '+251900000001',
+        staffId: null,
+        createdAt: '2026-12-13T00:00:00.000Z',
+      });
+      expect(data.account.woredas).toHaveLength(1);
+      expect(Date.parse(data.exportedAt)).not.toBeNaN();
+      expect(JSON.stringify(data)).not.toContain(hash);
+      expect(JSON.stringify(data)).not.toContain('passwordHash');
+    });
+
+    it('exports a worker with staff ID and assigned woredas', async () => {
+      const data = await service.exportAccount(EXPERT_A);
+      expect(data.account).toMatchObject({
+        role: 'extension_worker',
+        staffId: 'EW-DEMO-0003',
+      });
+    });
+
+    it('refuses an unknown or inactive account', async () => {
+      await expect(
+        service.exportAccount('00000000-0000-4000-8000-000000000099'),
+      ).rejects.toBeInstanceOf(UnauthenticatedError);
+      users[FARMER_A] = { ...users[FARMER_A], status: 'suspended' };
+      await expect(service.exportAccount(FARMER_A)).rejects.toBeInstanceOf(
+        UnauthenticatedError,
+      );
     });
   });
 });
