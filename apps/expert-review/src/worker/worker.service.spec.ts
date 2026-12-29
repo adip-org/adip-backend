@@ -78,6 +78,8 @@ describe('WorkerService', () => {
         reply: null,
       }),
       getMutation: jest.fn().mockResolvedValue(null),
+      markOpened: jest.fn().mockResolvedValue(undefined),
+      getReplyById: jest.fn(),
       commitReply: jest.fn().mockResolvedValue(storedReply),
     };
     const identity = {
@@ -129,6 +131,24 @@ describe('WorkerService', () => {
       service.getOne({ id: workerId, role: 'extension_worker' }, referralId),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(crop.getCase).not.toHaveBeenCalled();
+  });
+
+  it('stamps the referral opened when a worker opens the detail (CR-007)', async () => {
+    const { service, repo } = makeService(woredaA);
+    const dto = await service.getOne(
+      { id: workerId, role: 'extension_worker' },
+      referralId,
+    );
+    expect(dto.id).toBe(referralId);
+    expect(repo.markOpened).toHaveBeenCalledWith(referralId, workerId);
+  });
+
+  it('does not stamp a referral outside the worker woredas (CR-007)', async () => {
+    const { service, repo } = makeService(otherWoreda);
+    await expect(
+      service.getOne({ id: workerId, role: 'extension_worker' }, referralId),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(repo.markOpened).not.toHaveBeenCalled();
   });
 
   it('returns a stored reply for the internal lookup', async () => {

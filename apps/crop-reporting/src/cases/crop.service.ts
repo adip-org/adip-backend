@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'node:crypto';
 import {
   AuthUser,
+  ConflictError,
   DependencyUnavailableError,
   ForbiddenError,
   NotFoundError,
@@ -72,8 +73,22 @@ export interface ReviewReferral {
   reason: string;
 }
 
+export interface ReferralState {
+  exists: boolean;
+  status: 'open' | 'answered' | 'cancelled' | null;
+  opened: boolean;
+}
+
 export interface ReviewClient {
   createReferral(body: ReviewReferral): Promise<{ id: string; caseId: string }>;
+  /** CR-007: has a worker opened (or answered) the referral for this case? */
+  getReferralState(caseId: string): Promise<ReferralState>;
+  /**
+   * CR-007: cancel the referral if no worker has opened it. Resolves when
+   * there is no referral or it is cancelled; throws ConflictError when a
+   * worker already opened or answered it.
+   */
+  cancelReferral(caseId: string): Promise<void>;
 }
 
 @Injectable()
@@ -214,6 +229,50 @@ export class HttpReviewClient implements ReviewClient {
     }
     if (!res.ok) throw new DependencyUnavailableError();
     return (await res.json()) as { id: string; caseId: string };
+  }
+
+  private baseUrl(): string {
+    return this.config
+      .get<string>('REVIEW_URL', 'http://127.0.0.1:3004/v1')
+      .replace(/\/+$/, '');
+  }
+
+  async getReferralState(caseId: string): Promise<ReferralState> {
+    const token = serviceTokenFor('crop-reporting', this.config);
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl()}/internal/referrals/case/${caseId}`, {
+        headers: { 'x-service-token': token },
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new DependencyUnavailableError();
+    }
+    if (!res.ok) throw new DependencyUnavailableError();
+    return (await res.json()) as ReferralState;
+  }
+
+  async cancelReferral(caseId: string): Promise<void> {
+    const token = serviceTokenFor('crop-reporting', this.config);
+    let res: Response;
+    try {
+      res = await fetch(
+        `${this.baseUrl()}/internal/referrals/case/${caseId}/cancel`,
+        {
+          method: 'POST',
+          headers: { 'x-service-token': token },
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+    } catch {
+      throw new DependencyUnavailableError();
+    }
+    if (res.status === 409) {
+      throw new ConflictError(
+        'An extension worker has already opened this report, so it can no longer be changed or deleted.',
+      );
+    }
+    if (!res.ok) throw new DependencyUnavailableError();
   }
 }
 
@@ -394,7 +453,55 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
         throw new ForbiddenError('Woreda is not permitted for this account.');
       }
     }
+    await this.assertEditable(caseId, user.id);
     return this.repo.updateCase(caseId, user.id, patch);
+  }
+
+  /**
+   * CR-007 edit/delete rule: the farmer may change or delete a report only
+   * before an extension worker opens its referral (and never after a reply).
+   * The case row check is local; the opened check is authoritative in
+   * expert-review. A worker opening the referral in the small window
+   * between this check and the write will simply see the edited symptoms;
+   * delete is stricter because cancelReferral is atomic in expert-review.
+   */
+  private async assertEditable(
+    caseId: string,
+    farmerId: string,
+  ): Promise<void> {
+    const existing = await this.repo.getCaseForFarmer(caseId, farmerId);
+    if (existing.status === 'answered' || existing.workerReply) {
+      throw new ConflictError(
+        'An extension worker has already replied to this report, so it can no longer be changed or deleted.',
+      );
+    }
+    if (this.review && existing.status === 'referred') {
+      const state = await this.review.getReferralState(caseId);
+      if (state.opened || state.status === 'answered') {
+        throw new ConflictError(
+          'An extension worker has already opened this report, so it can no longer be changed or deleted.',
+        );
+      }
+    }
+  }
+
+  /**
+   * CR-007: delete the farmer's report. The referral is cancelled in
+   * expert-review first (atomic there: 409 if a worker opened it, which
+   * aborts the delete); only then is the case soft-deleted locally, its
+   * queued jobs failed and its photo assets removed best-effort. Retrying
+   * after a partial failure is safe: cancelling an already-cancelled or
+   * missing referral succeeds.
+   */
+  async deleteCase(caseId: string, user: AuthUser): Promise<void> {
+    await this.assertEditable(caseId, user.id);
+    if (this.review) {
+      await this.review.cancelReferral(caseId);
+    }
+    const { photoPublicIds } = await this.repo.deleteCase(caseId, user.id);
+    for (const publicId of photoPublicIds) {
+      await this.deletePhotoQuietly(publicId);
+    }
   }
 
   listCases(
