@@ -463,9 +463,11 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
       await this.deletePhotoQuietly(stored.publicId);
       throw err;
     }
-    if (updated.photoId !== photoId) {
+    if (!updated.photoIds.includes(photoId)) {
       // A concurrent identical request won the race and this response is
-      // its replay; our upload is unreferenced, so remove it.
+      // its replay; our upload is unreferenced, so remove it. (CR-013:
+      // photoId is the newest photo, so membership in photoIds is the
+      // check, not equality with photoId.)
       await this.deletePhotoQuietly(stored.publicId);
       return updated;
     }

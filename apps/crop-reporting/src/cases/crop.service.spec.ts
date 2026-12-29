@@ -470,6 +470,7 @@ describe('CropService', () => {
               symptoms: '',
               status: 'submitted',
               photoId,
+              photoIds: [photoId],
               referralPending: false,
               assessment: null,
               workerReply: null,
@@ -549,6 +550,7 @@ describe('CropService', () => {
         symptoms: '',
         status: 'submitted' as const,
         photoId: 'photo-1',
+        photoIds: ['photo-1'],
         referralPending: false,
         assessment: null,
         workerReply: null,
@@ -565,6 +567,56 @@ describe('CropService', () => {
       );
 
       expect(res).toBe(replay);
+      expect(upload).not.toHaveBeenCalled();
+    });
+
+    it('accepts an additional photo and keeps the uploaded asset (CR-013)', async () => {
+      const { service, deletePhoto, attachPhotoAndQueueAssessment } =
+        makeUploadService();
+      attachPhotoAndQueueAssessment.mockImplementation(
+        (_caseId: string, _farmerId: string, _key: string, photoId: string) =>
+          Promise.resolve({
+            id: caseId,
+            cropName: 'Maize',
+            symptoms: '',
+            status: 'assessed',
+            photoId,
+            photoIds: ['photo-1', photoId],
+            referralPending: false,
+            assessment: {
+              outcome: 'successful',
+              label: 'Leaf spot',
+              confidence: 0.8,
+              reason: null,
+            },
+            workerReply: null,
+            createdAt: '2026-12-09T09:00:00.000Z',
+            referredAt: null,
+          }),
+      );
+
+      const res = await service.uploadPhoto(
+        caseId,
+        farmerUser,
+        'key-2',
+        VALID_PNG,
+      );
+
+      expect(res.photoIds).toHaveLength(2);
+      expect(res.photoIds[0]).toBe('photo-1');
+      expect(res.photoId).toBe(res.photoIds[1]);
+      expect(deletePhoto).not.toHaveBeenCalled();
+    });
+
+    it('does not upload when the case already has 5 photos (CR-013)', async () => {
+      const { service, upload, checkPhotoUpload } = makeUploadService();
+      checkPhotoUpload.mockRejectedValue(
+        new Error('This case already has the maximum of 5 photos.'),
+      );
+
+      await expect(
+        service.uploadPhoto(caseId, farmerUser, 'key-6', VALID_PNG),
+      ).rejects.toThrow('maximum of 5 photos');
       expect(upload).not.toHaveBeenCalled();
     });
 

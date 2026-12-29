@@ -34,7 +34,11 @@ interface CaseRow {
   assessment_snapshot: AssessmentDto | null;
   reply_snapshot: ReplyDto | null;
   photo_id: string | null;
+  photo_ids: string[];
 }
+
+/** CR-013: a case may carry at most this many photos. */
+export const MAX_PHOTOS_PER_CASE = 5;
 
 export interface PhotoMeta {
   id: string;
@@ -73,6 +77,7 @@ function mapCaseRow(r: CaseRow): CaseDto {
     symptoms: r.symptoms,
     status: r.status,
     photoId: r.photo_id,
+    photoIds: r.photo_ids ?? [],
     referralPending: r.referral_pending,
     assessment: r.assessment_snapshot,
     workerReply: r.reply_snapshot,
@@ -82,17 +87,28 @@ function mapCaseRow(r: CaseRow): CaseDto {
   };
 }
 
+// CR-013: photos are aggregated, not joined, so a case with several
+// photos still yields exactly one row. photo_id is the newest photo
+// (the current one); photo_ids lists every photo oldest first.
 const CASE_SELECT = `
   SELECT
     c.id, c.farmer_id, c.woreda_id, a.name AS woreda_name,
     c.crop_id, cr.name AS crop_name, c.symptoms, c.status,
     c.referral_pending, c.created_at, c.referred_at,
     c.assessment_snapshot, c.reply_snapshot,
-    p.id AS photo_id
+    (SELECT p.id FROM crop_reporting.photos p
+      WHERE p.case_id = c.id
+      ORDER BY p.created_at DESC, p.id DESC
+      LIMIT 1) AS photo_id,
+    COALESCE(
+      (SELECT array_agg(p.id ORDER BY p.created_at ASC, p.id ASC)
+         FROM crop_reporting.photos p
+        WHERE p.case_id = c.id),
+      '{}'::uuid[]
+    ) AS photo_ids
   FROM crop_reporting.cases c
   JOIN crop_reporting.crops cr ON cr.id = c.crop_id
   LEFT JOIN auth.admin_areas a ON a.id = c.woreda_id
-  LEFT JOIN crop_reporting.photos p ON p.case_id = c.id
 `;
 
 @Injectable()
@@ -465,8 +481,10 @@ export class CropRepository {
       throw new ConflictError('Upload already in progress.');
     }
 
-    if (caseRes.rows[0].photo_id) {
-      throw new ConflictError('This case already has a photo.');
+    if (caseRes.rows[0].photo_ids.length >= MAX_PHOTOS_PER_CASE) {
+      throw new ConflictError(
+        `This case already has the maximum of ${MAX_PHOTOS_PER_CASE} photos.`,
+      );
     }
     return null;
   }
@@ -513,8 +531,11 @@ export class CropRepository {
         throw new ConflictError('Upload already in progress.');
       }
 
-      if (caseRes.rows[0].photo_id) {
-        throw new ConflictError('This case already has a photo.');
+      const existingPhotoCount = caseRes.rows[0].photo_ids.length;
+      if (existingPhotoCount >= MAX_PHOTOS_PER_CASE) {
+        throw new ConflictError(
+          `This case already has the maximum of ${MAX_PHOTOS_PER_CASE} photos.`,
+        );
       }
 
       await client.query(
@@ -545,23 +566,30 @@ export class CropRepository {
         ],
       );
 
-      const attemptId = randomUUID();
-      await client.query(
-        `INSERT INTO crop_reporting.jobs
-           (id, case_id, kind, attempt_id, payload, state)
-         VALUES ($1, $2, 'assessment', $3, $4::jsonb, 'queued')`,
-        [
-          randomUUID(),
-          caseId,
-          attemptId,
-          JSON.stringify({
-            attemptId,
+      // CR-013: the AI assessment runs on the FIRST photo only. Extra
+      // photos are for the extension worker; re-assessing on every upload
+      // would spend AI calls and could flip a result the farmer/worker
+      // already saw. (Photo resubmission after request_clearer_photo,
+      // CR-006, is the deliberate exception and re-queues explicitly.)
+      if (existingPhotoCount === 0) {
+        const attemptId = randomUUID();
+        await client.query(
+          `INSERT INTO crop_reporting.jobs
+             (id, case_id, kind, attempt_id, payload, state)
+           VALUES ($1, $2, 'assessment', $3, $4::jsonb, 'queued')`,
+          [
+            randomUUID(),
             caseId,
-            photoId,
-            cropId: caseRes.rows[0].crop_id,
-          }),
-        ],
-      );
+            attemptId,
+            JSON.stringify({
+              attemptId,
+              caseId,
+              photoId,
+              cropId: caseRes.rows[0].crop_id,
+            }),
+          ],
+        );
+      }
 
       const updated = await client.query<CaseRow>(
         `${CASE_SELECT} WHERE c.id = $1`,
