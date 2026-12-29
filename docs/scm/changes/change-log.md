@@ -9,5 +9,6 @@ Draft record for the 13–15 December 2026 change-request window. These forms de
 | CR-003 | 14 December 2026 | Store the worker reply and defer notification delivery | Eyobed Demissie | On `feature/expert-review` in both repositories; not merged | Not recorded |
 | CR-004 | 29 December 2026 | Deliver expert replies as OS-level push notifications (FCM) | Eyobed Demissie | On `feature/push-notifications` in both repositories; not merged | Not recorded |
 | CR-005 | 29 December 2026 | SMS alert for expert replies when push cannot reach the farmer (AfroMessage) | Eyobed Demissie | On `feature/push-notifications` in `adip-backend`; not merged | Not recorded |
+| CR-011 | 29 December 2026 | Approve or reject pending extension workers (internal office endpoints) | Eyobed Demissie | On `feature/worker-approval` in `adip-backend`; not merged | Not recorded |
 
-The forms are `CR-001-self-registration.md`, `CR-002-review-without-ai.md`, `CR-003-defer-reply-delivery.md`, `CR-004-push-notifications.md`, and `CR-005-sms-reply-alerts.md`.
+The forms are `CR-001-self-registration.md`, `CR-002-review-without-ai.md`, `CR-003-defer-reply-delivery.md`, `CR-004-push-notifications.md`, `CR-005-sms-reply-alerts.md`, and `CR-011-worker-approval.md`.

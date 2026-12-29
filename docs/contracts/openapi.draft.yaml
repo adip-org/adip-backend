@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.4.0
+  version: 0.5.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
     own-profile operations (/me/profile, /me/password). v0.4.0 adds FCM device
-    tokens for OS push (/notifications/device-tokens, CR-004).
+    tokens for OS push (/notifications/device-tokens, CR-004). v0.5.0 adds
+    internal worker approval (/internal/worker-approvals, CR-011).
 paths:
   /auth/login/password:
     post:
@@ -352,6 +353,175 @@ paths:
       x-roles:
       - farmer
       - extension_worker
+  /internal/worker-approvals:
+    get:
+      operationId: auth_get_internal_worker_approvals
+      tags:
+      - auth
+      description: Pending extension workers, oldest sign-up first. Internal only, admin-console service credential (CR-011). Contains phone numbers for the deciding office; never for clients, never logged.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PendingWorker'
+                required:
+                - items
+                additionalProperties: false
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/worker-approvals/{userId}/approve:
+    post:
+      operationId: auth_post_internal_worker_approvals_approve
+      tags:
+      - auth
+      description: Approve a pending worker; assigns woredaIds (default the requested woreda) in one transaction. Safe to retry for an already-active worker. Non-pending worker is 409 WORKER_NOT_PENDING. Internal only, admin-console credential (CR-011).
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                woredaIds:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: string
+                    format: uuid
+                staffId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+              additionalProperties: false
+      responses:
+        '201':
+          description: Approved (or already active; current assignments returned)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerApproval'
+        '400':
+          description: Validation (a woredaId is not a woreda)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found (unknown or not a worker)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (WORKER_NOT_PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/worker-approvals/{userId}/reject:
+    post:
+      operationId: auth_post_internal_worker_approvals_reject
+      tags:
+      - auth
+      description: Reject a pending worker (status rejected; sign-in refused generically). Safe to retry. Non-pending worker is 409 WORKER_NOT_PENDING. The optional reason is not stored in this slice. Internal only, admin-console credential (CR-011).
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '201':
+          description: Rejected (or already rejected)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerRejection'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found (unknown or not a worker)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (WORKER_NOT_PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /internal/users/{userId}:
     get:
       operationId: auth_get_internal_users_userId
@@ -2518,6 +2688,67 @@ components:
       - phone
       - staffId
       - woredas
+      additionalProperties: false
+    PendingWorker:
+      type: object
+      description: A worker waiting for an office decision. Internal only (CR-011); never returned to clients.
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+          description: E.164, for the deciding office only
+          pattern: ^+251[79][0-9]{8}$
+        requestedWoreda:
+          oneOf:
+          - $ref: '#/components/schemas/WoredaRef'
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - fullName
+      - phone
+      - requestedWoreda
+      - createdAt
+      additionalProperties: false
+    WorkerApproval:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+        woredaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - id
+      - status
+      - woredaIds
+      additionalProperties: false
+    WorkerRejection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - rejected
+      required:
+      - id
+      - status
       additionalProperties: false
     ProfileUpdate:
       type: object
