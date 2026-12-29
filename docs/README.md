@@ -1,5 +1,5 @@
 # Backend documentation index
 
-Start with the root [README](../README.md) for quick setup, then read [TECHNICAL.md](TECHNICAL.md) for the full service map, migrations, endpoints, env vars, and engineering rules.
+Start with the root [README](../README.md) for quick setup, then read [TECHNICAL.md](TECHNICAL.md) for the full service map, migrations, endpoints, env vars, and engineering rules. Project documentation PDF: [FarmWise_SCD_Project_Documentation_Final.pdf](FarmWise_SCD_Project_Documentation_Final.pdf).
 
 Read in order: [architecture](architecture/overview.md), [parallel development](development/parallel-development.md), [contracts](contracts/README.md), [security](development/security.md), [database](development/database.md), then your [component guide](features/README.md). Review [requirements](requirements/functional-requirements.md), [non-functional requirements](requirements/non-functional-requirements.md), [traceability](requirements/traceability-matrix.md), [test plan](testing/test-plan.md), [deployment](development/deployment.md) and [SCM records](scm/configuration-control.md). Preserve existing approved project records; these Markdown files are working references for FarmWise crop health within ADIP (one Flutter client with `farmer` and `extension_worker` roles, six NestJS backend services).

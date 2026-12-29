@@ -2,7 +2,8 @@
 
 FarmWise is a crop health reporting and expert review platform built for Ethiopian farmers and agricultural extension workers. This repository contains **six independently deployable NestJS 11 microservices** backed by **PostgreSQL 17**, **Cloudinary** photo storage, and **Gemini Vision** preliminary crop assessment, powering the companion [FarmWise Mobile (Flutter)](https://github.com/adip-org/adip-mobile) application.
 
-> For deep engineering rules, migrations, internal routes, outbox mechanics, and DoD checklists, read [docs/TECHNICAL.md](docs/TECHNICAL.md).
+> For deep engineering rules, migrations, internal routes, outbox mechanics, and DoD checklists, read [docs/TECHNICAL.md](docs/TECHNICAL.md).  
+> Project documentation PDF: [FarmWise_SCD_Project_Documentation_Final.pdf](FarmWise_SCD_Project_Documentation_Final.pdf) (also in [docs/FarmWise_SCD_Project_Documentation_Final.pdf](docs/FarmWise_SCD_Project_Documentation_Final.pdf)).
 
 ## 🌐 Live Demo
 
