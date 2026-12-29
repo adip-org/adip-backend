@@ -5,6 +5,12 @@ import {
   NotificationsRepository,
 } from './notifications.repository';
 import { NotificationsService } from './notifications.service';
+import { PushDispatcher } from '../push/push-dispatcher';
+
+/** Records push calls; the real dispatcher is covered in push-dispatcher.spec. */
+const notifyReply = jest.fn(() => Promise.resolve());
+const push = { notifyReply } as unknown as PushDispatcher;
+beforeEach(() => notifyReply.mockClear());
 
 const FIXED_NOW = new Date('2026-03-01T10:00:00.000Z');
 
@@ -73,7 +79,7 @@ describe('NotificationsService', () => {
       createIfAbsent.mockImplementation((notification) =>
         Promise.resolve({ status: 'created', notification }),
       );
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.processWorkerReplied(baseEvent);
 
@@ -89,12 +95,48 @@ describe('NotificationsService', () => {
       });
     });
 
+    it('pushes once after the new notification is stored', async () => {
+      const { repo, createIfAbsent } = makeRepo();
+      const order: string[] = [];
+      createIfAbsent.mockImplementation((notification) => {
+        order.push('stored');
+        return Promise.resolve({ status: 'created', notification });
+      });
+      notifyReply.mockImplementationOnce(() => {
+        order.push('pushed');
+        return Promise.resolve();
+      });
+      const service = new NotificationsService(repo, push);
+
+      const result = await service.processWorkerReplied(baseEvent);
+
+      expect(order).toEqual(['stored', 'pushed']);
+      expect(notifyReply).toHaveBeenCalledWith(
+        baseEvent.recipientId,
+        baseEvent.caseId,
+        result.id,
+      );
+    });
+
+    it('does not push again for a retried (duplicate) event', async () => {
+      const { repo, createIfAbsent } = makeRepo();
+      createIfAbsent.mockResolvedValue({
+        status: 'duplicate',
+        notification: existingRecord(),
+      });
+      const service = new NotificationsService(repo, push);
+
+      await service.processWorkerReplied(baseEvent);
+
+      expect(notifyReply).not.toHaveBeenCalled();
+    });
+
     it('passes expected notification data to repository', async () => {
       const { repo, createIfAbsent } = makeRepo();
       createIfAbsent.mockImplementation((notification) =>
         Promise.resolve({ status: 'created', notification }),
       );
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.processWorkerReplied(baseEvent);
 
@@ -121,7 +163,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existing,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.processWorkerReplied(baseEvent);
 
@@ -140,7 +182,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existingRecord(),
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.processWorkerReplied(baseEvent);
 
@@ -156,7 +198,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existingRecord(),
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await expect(
         service.processWorkerReplied({
@@ -172,7 +214,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existingRecord(),
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await expect(
         service.processWorkerReplied({
@@ -188,7 +230,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existingRecord(),
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await expect(
         service.processWorkerReplied({
@@ -204,7 +246,7 @@ describe('NotificationsService', () => {
         status: 'duplicate',
         notification: existingRecord(),
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await expect(
         service.processWorkerReplied({
@@ -223,7 +265,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 0,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.listNotifications(baseEvent.recipientId, {});
 
@@ -242,7 +284,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 0,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.listNotifications(baseEvent.recipientId, { limit: 10 });
 
@@ -258,7 +300,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 0,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.listNotifications(baseEvent.recipientId, { limit: 500 });
 
@@ -274,7 +316,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 0,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.listNotifications(baseEvent.recipientId, {
         cursor: 'not-a-valid-cursor',
@@ -295,7 +337,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 0,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
       const cursor = Buffer.from(
         '2026-03-01T08:00:00.000Z|40000000-0000-4000-8000-000000000001',
       ).toString('base64url');
@@ -320,7 +362,7 @@ describe('NotificationsService', () => {
         nextCursor: 'next-cursor',
         unreadCount: 2,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.listNotifications(baseEvent.recipientId, {});
 
@@ -346,7 +388,7 @@ describe('NotificationsService', () => {
         nextCursor: null,
         unreadCount: 1,
       });
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.listNotifications(baseEvent.recipientId, {});
       const item = result.items[0] as unknown as Record<string, unknown>;
@@ -370,7 +412,7 @@ describe('NotificationsService', () => {
       const { repo, markAsRead } = makeRepo();
       const readRecord = existingRecord({ readAt: FIXED_NOW });
       markAsRead.mockResolvedValue(readRecord);
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.markAsRead(
         readRecord.id,
@@ -394,7 +436,7 @@ describe('NotificationsService', () => {
     it('throws NotFoundError when repository returns null', async () => {
       const { repo, markAsRead } = makeRepo();
       markAsRead.mockResolvedValue(null);
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await expect(
         service.markAsRead(
@@ -408,7 +450,7 @@ describe('NotificationsService', () => {
       const { repo, markAsRead } = makeRepo();
       const originalReadAt = new Date('2026-03-01T08:30:00.000Z');
       markAsRead.mockResolvedValue(existingRecord({ readAt: originalReadAt }));
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       const result = await service.markAsRead(
         '40000000-0000-4000-8000-000000000001',
@@ -421,7 +463,7 @@ describe('NotificationsService', () => {
     it('calls repository with both notificationId and recipientId', async () => {
       const { repo, markAsRead } = makeRepo();
       markAsRead.mockResolvedValue(existingRecord({ readAt: FIXED_NOW }));
-      const service = new NotificationsService(repo);
+      const service = new NotificationsService(repo, push);
 
       await service.markAsRead(
         '40000000-0000-4000-8000-000000000001',

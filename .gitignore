@@ -53,3 +53,8 @@ data/photos/
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Firebase service accounts (CR-004): never commit
+secrets/
+*firebase-adminsdk*.json
+service-account*.json

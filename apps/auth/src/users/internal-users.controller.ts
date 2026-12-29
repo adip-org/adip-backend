@@ -37,4 +37,21 @@ export class InternalUsersController {
     if (!user || user.status !== 'active') throw new NotFoundError();
     return toUserView(user);
   }
+
+  /**
+   * GET /v1/internal/users/{userId}/sms-contact: the phone number for an
+   * SMS alert (CR-005). Notifications only; active farmers only, else 404.
+   * Returns nothing but the phone. Never logged.
+   */
+  @Get(':userId/sms-contact')
+  @AllowedCallers('notifications')
+  async smsContact(
+    @Param('userId', new ParseUUIDPipe({ version: '4' })) userId: string,
+  ): Promise<{ phone: string }> {
+    const user = await this.users.findById(userId);
+    if (!user || user.status !== 'active' || user.role !== 'farmer') {
+      throw new NotFoundError();
+    }
+    return { phone: user.phoneNormalized };
+  }
 }

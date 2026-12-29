@@ -177,6 +177,29 @@ describe('auth service (e2e, real database)', () => {
         .set('X-Service-Token', tokenFor('crop-reporting'))
         .expect(404);
     });
+
+    describe('GET /v1/internal/users/:id/sms-contact (CR-005)', () => {
+      it("gives notifications only the farmer's phone", async () => {
+        await http
+          .get(`/v1/internal/users/${FARMER_A}/sms-contact`)
+          .set('X-Service-Token', tokenFor('notifications'))
+          .expect(200, { phone: '+251900000001' });
+      });
+
+      it('is forbidden to every other service', async () => {
+        await http
+          .get(`/v1/internal/users/${FARMER_A}/sms-contact`)
+          .set('X-Service-Token', tokenFor('expert-review'))
+          .expect(403);
+      });
+
+      it('is 404 for an extension worker', async () => {
+        await http
+          .get(`/v1/internal/users/${EXPERT_A}/sms-contact`)
+          .set('X-Service-Token', tokenFor('notifications'))
+          .expect(404);
+      });
+    });
   });
 
   it('rate-limits repeated login attempts with 429', async () => {
