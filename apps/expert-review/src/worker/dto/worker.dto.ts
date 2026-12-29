@@ -27,6 +27,8 @@ export class ReferralQueryDto {
   limit?: number;
 }
 
+export type CorrectionVerdict = 'correct' | 'partly_correct' | 'incorrect';
+
 export class ReplyInputDto {
   @ApiProperty({ enum: ['advise', 'request_clearer_photo'] })
   @IsIn(['advise', 'request_clearer_photo'])
@@ -40,6 +42,38 @@ export class ReplyInputDto {
   @MinLength(1)
   @MaxLength(4000)
   message!: string;
+
+  /**
+   * Optional E03 correction of the preliminary AI assessment (CR-009).
+   * `partly_correct`/`incorrect` require `correctedLabel`; `correct` must
+   * not carry one. Enforced in WorkerService (cross-field rule).
+   */
+  @ApiPropertyOptional({ enum: ['correct', 'partly_correct', 'incorrect'] })
+  @IsOptional()
+  @IsIn(['correct', 'partly_correct', 'incorrect'])
+  correctionVerdict?: CorrectionVerdict;
+
+  /** The worker's corrected issue label, shown to the farmer. */
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  correctedLabel?: string;
+
+  /** Internal note for the project team. Never sent to the farmer. */
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  correctionNote?: string;
 }
 
 export class ReplyDto {
@@ -57,6 +91,15 @@ export class ReplyDto {
 
   @ApiProperty({ format: 'uuid' })
   caseId!: string;
+
+  @ApiPropertyOptional({
+    enum: ['correct', 'partly_correct', 'incorrect'],
+    nullable: true,
+  })
+  correctionVerdict!: CorrectionVerdict | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  correctedLabel!: string | null;
 }
 
 export class CaseViewDto {

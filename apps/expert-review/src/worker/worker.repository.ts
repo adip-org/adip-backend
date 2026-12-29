@@ -8,7 +8,7 @@ import {
   ValidationError,
   withTransaction,
 } from '@app/common';
-import { ReplyDto } from './dto/worker.dto';
+import { CorrectionVerdict, ReplyDto } from './dto/worker.dto';
 
 export interface StoredReply {
   id: string;
@@ -16,6 +16,8 @@ export interface StoredReply {
   message: string;
   createdAt: string;
   caseId: string;
+  correctionVerdict: CorrectionVerdict | null;
+  correctedLabel: string | null;
 }
 
 export interface ReferralRecord {
@@ -42,6 +44,10 @@ export interface CommitReplyInput {
   requestHash: string;
   action: 'advise' | 'request_clearer_photo';
   message: string;
+  correctionVerdict: CorrectionVerdict | null;
+  correctedLabel: string | null;
+  /** Internal only: stored on the reply row, never returned in ReplyDto. */
+  correctionNote: string | null;
 }
 
 interface ReferralSqlRow {
@@ -56,11 +62,14 @@ interface ReferralSqlRow {
   action: 'advise' | 'request_clearer_photo' | null;
   message: string | null;
   reply_created_at: Date | null;
+  correction_verdict: CorrectionVerdict | null;
+  corrected_label: string | null;
 }
 
 const REFERRAL_SELECT = `
   SELECT r.id, r.case_id, r.farmer_id, r.woreda_id, r.reason, r.status, r.created_at,
-         p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at
+         p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at,
+         p.correction_verdict, p.corrected_label
   FROM expert_review.referrals r
   LEFT JOIN expert_review.replies p ON p.referral_id = r.id
 `;
@@ -110,6 +119,8 @@ function mapRow(row: ReferralSqlRow): ReferralRecord {
             message: row.message,
             createdAt: row.reply_created_at.toISOString(),
             caseId: row.case_id,
+            correctionVerdict: row.correction_verdict,
+            correctedLabel: row.corrected_label,
           }
         : null,
   };
@@ -183,8 +194,11 @@ export class WorkerRepository {
       message: string;
       created_at: Date;
       case_id: string;
+      correction_verdict: CorrectionVerdict | null;
+      corrected_label: string | null;
     }>(
-      `SELECT id, action, message, created_at, case_id
+      `SELECT id, action, message, created_at, case_id,
+              correction_verdict, corrected_label
        FROM expert_review.replies
        WHERE id = $1`,
       [replyId],
@@ -197,6 +211,8 @@ export class WorkerRepository {
       message: row.message,
       createdAt: row.created_at.toISOString(),
       caseId: row.case_id,
+      correctionVerdict: row.correction_verdict,
+      correctedLabel: row.corrected_label,
     };
   }
 
@@ -289,11 +305,15 @@ export class WorkerRepository {
       message: string;
       created_at: Date;
       case_id: string;
+      correction_verdict: CorrectionVerdict | null;
+      corrected_label: string | null;
     }>(
       `INSERT INTO expert_review.replies
-         (id, referral_id, case_id, worker_id, action, message)
-       VALUES ($1, $2, $3, $4, $5, btrim($6))
-       RETURNING id, action, message, created_at, case_id`,
+         (id, referral_id, case_id, worker_id, action, message,
+          correction_verdict, corrected_label, correction_note)
+       VALUES ($1, $2, $3, $4, $5, btrim($6), $7, $8, $9)
+       RETURNING id, action, message, created_at, case_id,
+                 correction_verdict, corrected_label`,
       [
         replyId,
         input.referralId,
@@ -301,6 +321,9 @@ export class WorkerRepository {
         input.workerId,
         input.action,
         input.message,
+        input.correctionVerdict,
+        input.correctedLabel,
+        input.correctionNote,
       ],
     );
     const reply = inserted.rows[0];
@@ -310,6 +333,8 @@ export class WorkerRepository {
       message: reply.message,
       createdAt: reply.created_at.toISOString(),
       caseId: reply.case_id,
+      correctionVerdict: reply.correction_verdict,
+      correctedLabel: reply.corrected_label,
     };
 
     await client.query(
