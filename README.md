@@ -1,10 +1,80 @@
 # FarmWise / ADIP Backend
 
-Six independently deployable NestJS applications for the ADIP Crop Health Reporting and Expert Review System. This repository also hosts the canonical cross-repository configuration records and integration deployment. Reuse the existing `HabibElias/adip-crop-health` Git history; local checkout name `adip-backend`.
+Backend for FarmWise, the ADIP Crop Health Reporting and Expert Review
+System. Farmers report sick crops from the mobile app, an AI service gives a
+preliminary assessment, and uncertain cases are referred to a woreda
+extension worker who reviews and replies; the farmer is notified in the app.
 
-**Status:** proposed development conventions, revision 0.2. Existing scaffold is reported by the team; live code not inspected. Implement and verify each item before claiming completion. See the existing project START_HERE guide and [configuration control](docs/scm/configuration-control.md) for coordinated BL1/BL2/BL3 procedure.
+Six NestJS services in one workspace, backed by one PostgreSQL 17 instance
+(one schema per service). Plain parameterized SQL via `pg`; no ORM.
 
-**Client change:** one Flutter app with farmer and `extension_worker` roles; no separate Next.js frontend. Keep the six backend images, REST and event contracts independent of the client.
+| Service (`apps/<name>/`) | Port | Role |
+|---|---|---|
+| `auth` | 3001 | Phone-number sign-in, farmer/worker registration, `GET /me` |
+| `crop-reporting` | 3002 | Cases and crop photos (stored in Cloudinary) |
+| `ai-assessment` | 3003 | Preliminary crop assessment — internal only, no host port |
+| `expert-review` | 3004 | Referral queue and worker replies |
+| `notifications` | 3005 | Farmer notification inbox |
+| `report-management` | 3006 | Worker report summaries |
+
+Shared code lives in `libs/common/`; SQL migrations in `database/migrations/`,
+seeds in `database/seeds/`. Every service serves its API under `/v1` and a
+health check at `/health` (outside `/v1`). Internal routes (`/v1/internal/*`)
+require a service token and a caller allowlist.
+
+The client is the Flutter app in
+[adip-org/adip-mobile](https://github.com/adip-org/adip-mobile) (one app for
+the `farmer` and `extension_worker` roles). It calls the five public
+services; it never calls ai-assessment.
+
+## Quick start
+
+Prerequisites: Node.js 24 LTS with npm, and Docker with Compose v2.
+
+```bash
+npm ci
+npm run setup:env            # first time only: creates .env with fresh keys + passwords
+docker compose up --build -d # Postgres, migrate/seed job, then the six services
+```
+
+`.env.example` lists every variable the stack reads; `setup:env` generates a
+working local `.env` from it. Never commit `.env`. Add real Cloudinary
+credentials (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+`CLOUDINARY_API_SECRET`) to `.env` before testing crop-photo upload.
+
+Check the five public services are up:
+
+```bash
+curl http://127.0.0.1:3001/health   # auth
+curl http://127.0.0.1:3002/health   # crop-reporting
+curl http://127.0.0.1:3004/health   # expert-review
+curl http://127.0.0.1:3005/health   # notifications
+curl http://127.0.0.1:3006/health   # report-management
+```
+
+ai-assessment (3003) has no host port; it is reachable only inside the
+Compose network. Seeded demo accounts and local-development details are in
+[AGENTS.md](AGENTS.md) section 5. Do not use `docker compose down -v`
+unless you mean to delete the local database.
+
+## Tests
+
+```bash
+npm test             # unit tests (Jest, *.spec.ts under apps/ and libs/)
+npm run test:e2e     # HTTP end-to-end tests (jest-e2e.json; needs Postgres + .env)
+npm run lint
+npm run build
+```
+
+## Contracts and docs
+
+- API contract: [docs/contracts/openapi.draft.yaml](docs/contracts/openapi.draft.yaml)
+  (see [docs/contracts/README.md](docs/contracts/README.md))
+- Documentation index: [docs/README.md](docs/README.md)
+- Rules, ownership and commands: [AGENTS.md](AGENTS.md) — read it before
+  changing anything; where documents disagree, it wins.
+
+The sections below are the longer technical reference.
 
 ## Read first
 
