@@ -1,12 +1,15 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.4.0
+  version: 0.5.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
     own-profile operations (/me/profile, /me/password). v0.4.0 adds FCM device
-    tokens for OS push (/notifications/device-tokens, CR-004).
+    tokens for OS push (/notifications/device-tokens, CR-004). v0.5.0 (CR-006)
+    adds the photo_requested case status. A request_clearer_photo reply leaves
+    the case waiting on the farmer, and POST /cases/{caseId}/photos then
+    accepts one replacement photo, re-assesses it and re-refers the case.
 paths:
   /auth/login/password:
     post:
@@ -838,7 +841,11 @@ paths:
       operationId: crop_reporting_post_cases_caseId_photos
       tags:
       - crop-reporting
-      description: Draft interface; review with component owner.
+      description: First photo for a case, or (CR-006) one replacement photo
+        while the case is photo_requested after a request_clearer_photo
+        reply. A replacement re-queues AI assessment and re-refers the
+        case to the worker. Otherwise a case that already has a photo
+        returns 409. Idempotency-Key required as before.
       servers:
       - url: http://localhost:3002/v1
       security:
@@ -1469,6 +1476,7 @@ paths:
           - assessed
           - referred
           - answered
+          - photo_requested
       - *id001
       - *id002
   /internal/events/worker-replied:

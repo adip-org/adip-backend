@@ -171,9 +171,10 @@ function withLocalReply(
   }
   return {
     ...cropCase,
-    status: row.reply.action === 'request_clearer_photo'
-      ? 'photo_requested'
-      : 'answered',
+    status:
+      row.reply.action === 'request_clearer_photo'
+        ? 'photo_requested'
+        : 'answered',
     referralPending: false,
     workerReply: row.reply,
   };

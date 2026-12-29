@@ -42,8 +42,8 @@ This change makes the clearer-photo loop work end to end:
 - The mobile case detail shows the request and a "Send a clearer
   photo" action (camera or gallery) while `photo_requested`.
 
-Contract: `docs/contracts/openapi.draft.yaml` 0.3.0 → 0.5.0 (0.4.0 is
-used on the unmerged `feature/push-notifications` branch). The only
+Contract: `docs/contracts/openapi.draft.yaml` 0.4.0 → 0.5.0 (0.4.0 is
+the merged CR-004 push contract on `develop`). The only
 contract change is the added `photo_requested` case status and the
 documented replacement-photo behaviour of the existing photo endpoint;
 no new endpoint.

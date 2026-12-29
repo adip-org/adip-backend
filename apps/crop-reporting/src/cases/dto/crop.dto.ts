@@ -129,11 +129,7 @@ export class CaseDto {
     enum: ['submitted', 'assessed', 'referred', 'answered', 'photo_requested'],
   })
   status!:
-    | 'submitted'
-    | 'assessed'
-    | 'referred'
-    | 'answered'
-    | 'photo_requested';
+    'submitted' | 'assessed' | 'referred' | 'answered' | 'photo_requested';
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   photoId!: string | null;

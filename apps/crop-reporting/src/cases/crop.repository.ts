@@ -28,11 +28,7 @@ interface CaseRow {
   crop_name: string;
   symptoms: string;
   status:
-    | 'submitted'
-    | 'assessed'
-    | 'referred'
-    | 'answered'
-    | 'photo_requested';
+    'submitted' | 'assessed' | 'referred' | 'answered' | 'photo_requested';
   referral_pending: boolean;
   created_at: Date;
   referred_at: Date | null;
