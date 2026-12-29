@@ -52,8 +52,9 @@ export class WorkerApprovalController {
   reject(
     @Param('userId', new ParseUUIDPipe({ version: '4' })) userId: string,
     // Accepted and validated, deliberately not stored in this slice.
-    @Body() _body: RejectWorkerDto,
+    @Body() body: RejectWorkerDto,
   ): Promise<RejectionResult> {
+    void body;
     return this.approvals.reject(userId);
   }
 }
