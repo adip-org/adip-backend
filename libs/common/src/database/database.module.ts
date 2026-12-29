@@ -2,6 +2,7 @@ import {
   DynamicModule,
   Global,
   Inject,
+  Logger,
   Module,
   OnApplicationShutdown,
 } from '@nestjs/common';
@@ -32,13 +33,26 @@ export class DatabaseModule {
         {
           provide: PG_POOL,
           inject: [ConfigService],
-          useFactory: (config: ConfigService) =>
-            new Pool({
+          useFactory: (config: ConfigService) => {
+            const pool = new Pool({
               connectionString: config.getOrThrow<string>(urlEnv),
               max: 10,
               idleTimeoutMillis: 30_000,
               connectionTimeoutMillis: 5_000,
-            }),
+            });
+            // An idle client error (e.g. PostgreSQL restart, ECONNRESET)
+            // is emitted on the pool; without a listener Node treats it as
+            // an uncaught exception and the service dies. Log the error
+            // code only: never the message, which can carry connection
+            // details. The pool discards the dead client itself.
+            pool.on('error', (err) => {
+              const code = (err as NodeJS.ErrnoException).code ?? 'unknown';
+              new Logger('Database').error(
+                `Idle PostgreSQL client error (${code}); pool will reconnect`,
+              );
+            });
+            return pool;
+          },
         },
         PoolCloser,
       ],
