@@ -227,4 +227,28 @@ describe('WorkerService', () => {
     ).rejects.toBeInstanceOf(ConflictError);
     expect(repo.commitReply).not.toHaveBeenCalled();
   });
+
+  it('accepts a new reply on a referral reopened after a clearer photo', async () => {
+    const { service, repo, dispatcher } = makeService(woredaA);
+    repo.getById.mockResolvedValue({
+      id: referralId,
+      caseId,
+      farmerId: '00000000-0000-4000-8000-000000000001',
+      woredaId: woredaA,
+      reason: 'clearer_photo_submitted',
+      status: 'open',
+      createdAt: new Date('2026-12-13T09:00:00.000Z'),
+      reply: { ...storedReply, action: 'request_clearer_photo' },
+    });
+    await expect(
+      service.reply(
+        { id: workerId, role: 'extension_worker' },
+        referralId,
+        'key-3',
+        { action: 'advise', message: 'Clear now. Check the lower leaves.' },
+      ),
+    ).resolves.toEqual(storedReply);
+    expect(repo.commitReply).toHaveBeenCalledTimes(1);
+    expect(dispatcher.deliverReply).toHaveBeenCalledWith(storedReply.id);
+  });
 });

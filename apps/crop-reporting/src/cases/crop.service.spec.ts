@@ -568,6 +568,38 @@ describe('CropService', () => {
       expect(upload).not.toHaveBeenCalled();
     });
 
+    it('delivers the queued re-referral after a clearer-photo resubmission', async () => {
+      const { service, attachPhotoAndQueueAssessment } = makeUploadService();
+      attachPhotoAndQueueAssessment.mockImplementation(
+        (_caseId: string, _farmerId: string, _key: string, photoId: string) =>
+          Promise.resolve({
+            id: caseId,
+            cropName: 'Maize',
+            symptoms: '',
+            status: 'submitted',
+            photoId,
+            referralPending: true,
+            assessment: null,
+            workerReply: null,
+            createdAt: '2026-12-09T09:00:00.000Z',
+            referredAt: null,
+          }),
+      );
+      const deliver = jest
+        .spyOn(service, 'processPendingReferrals')
+        .mockResolvedValue(undefined);
+
+      const res = await service.uploadPhoto(
+        caseId,
+        farmerUser,
+        'key-resubmit',
+        VALID_PNG,
+      );
+
+      expect(res.referralPending).toBe(true);
+      expect(deliver).toHaveBeenCalledTimes(1);
+    });
+
     it('deletes the uploaded asset when the DB attach fails', async () => {
       const { service, upload, deletePhoto, attachPhotoAndQueueAssessment } =
         makeUploadService();
