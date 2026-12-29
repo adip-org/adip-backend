@@ -29,36 +29,43 @@ class FakeOtp extends OtpProvider {
   code = '123456';
   failChallenge = false;
 
-  async challenge(phoneE164: string): Promise<string> {
+  challenge(phoneE164: string): Promise<string> {
     this.challenges.push(phoneE164);
-    if (this.failChallenge) throw new Error('provider down');
-    return 'vc-1';
+    if (this.failChallenge) return Promise.reject(new Error('provider down'));
+    return Promise.resolve('vc-1');
   }
 
-  async verify(_phone: string, code: string, vc: string): Promise<boolean> {
-    return vc === 'vc-1' && code === this.code;
+  verify(_phone: string, code: string, vc: string): Promise<boolean> {
+    return Promise.resolve(vc === 'vc-1' && code === this.code);
   }
 }
 
 function makeService(otp: OtpProvider = new FakeOtp()) {
   const rows = new Map<string, ResetChallenge>();
   const challenges = {
-    find: jest.fn(async (hash: string) => rows.get(hash) ?? null),
-    save: jest.fn(async (row: ResetChallenge) => {
+    find: jest.fn((hash: string) => Promise.resolve(rows.get(hash) ?? null)),
+    save: jest.fn((row: ResetChallenge) => {
       rows.set(row.phoneHash, row);
+      return Promise.resolve();
     }),
-    recordAttempt: jest.fn(async (hash: string) => {
+    recordAttempt: jest.fn((hash: string) => {
       const row = rows.get(hash);
       if (row) row.attempts += 1;
+      return Promise.resolve();
     }),
-    clear: jest.fn(async (hash: string) => {
+    clear: jest.fn((hash: string) => {
       rows.delete(hash);
+      return Promise.resolve();
     }),
   };
   const users = {
-    findByPhone: jest.fn(async (p: string) => (p === phone ? user : null)),
-    findById: jest.fn(async (id: string) => (id === user.id ? user : null)),
-    updatePasswordHash: jest.fn(async () => undefined),
+    findByPhone: jest.fn((p: string) =>
+      Promise.resolve(p === phone ? user : null),
+    ),
+    findById: jest.fn((id: string) =>
+      Promise.resolve(id === user.id ? user : null),
+    ),
+    updatePasswordHash: jest.fn(() => Promise.resolve()),
   };
   const service = new PasswordResetService(
     users as never,

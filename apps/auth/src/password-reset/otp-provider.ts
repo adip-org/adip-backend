@@ -28,11 +28,11 @@ export class OtpError extends Error {
 export class NoopOtpProvider extends OtpProvider {
   readonly enabled = false;
 
-  async challenge(): Promise<string> {
-    throw new OtpError('not_configured');
+  challenge(): Promise<string> {
+    return Promise.reject(new OtpError('not_configured'));
   }
 
-  async verify(): Promise<boolean> {
-    return false;
+  verify(): Promise<boolean> {
+    return Promise.resolve(false);
   }
 }
