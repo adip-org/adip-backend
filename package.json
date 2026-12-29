@@ -40,6 +40,7 @@
     "class-validator": "^0.15.1",
     "cloudinary": "^2.12.1",
     "exceljs": "^4.4.0",
+    "firebase-admin": "^13.10.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"

@@ -6,6 +6,7 @@ import { NotificationPageDto } from './dto/notification-page.dto';
 import { NotificationDto } from './dto/notification.dto';
 import { WorkerRepliedEventDto } from './dto/worker-replied-event.dto';
 import { NotificationRecord, toNotificationView } from './domain/notification';
+import { PushDispatcher } from '../push/push-dispatcher';
 import {
   NotificationsRepository,
   decodeCursor,
@@ -17,7 +18,10 @@ const DEFAULT_NOTIFICATION_MESSAGE = 'Your crop report has received a reply.';
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly repo: NotificationsRepository) {}
+  constructor(
+    private readonly repo: NotificationsRepository,
+    private readonly push: PushDispatcher,
+  ) {}
 
   async processWorkerReplied(
     event: WorkerRepliedEventDto,
@@ -41,6 +45,13 @@ export class NotificationsService {
       throw new ConflictError();
     }
 
+    // The inbox row is committed; the OS push is best effort and never throws.
+    // Retried events (duplicates above) do not push twice.
+    await this.push.notifyReply(
+      result.notification.recipientId,
+      result.notification.caseId,
+      result.notification.id,
+    );
     return toNotificationView(result.notification);
   }
 
