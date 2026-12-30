@@ -31,6 +31,8 @@ import { PasswordResetRepository } from './password-reset/password-reset.reposit
 import { PasswordResetService } from './password-reset/password-reset.service';
 import { InternalUsersController } from './users/internal-users.controller';
 import { UsersRepository } from './users/users.repository';
+import { WorkerApprovalController } from './worker-approval/worker-approval.controller';
+import { WorkerApprovalService } from './worker-approval/worker-approval.service';
 
 /** auth service (owner: Habib): login, sign-up, /me, own profile, logout, internal identity lookup. */
 @Module({
@@ -47,6 +49,7 @@ import { UsersRepository } from './users/users.repository';
     RegistrationController,
     ProfileController,
     InternalUsersController,
+    WorkerApprovalController,
   ],
   providers: [
     UsersRepository,
@@ -69,6 +72,7 @@ import { UsersRepository } from './users/users.repository';
     SessionsService,
     RegistrationService,
     ProfileService,
+    WorkerApprovalService,
     {
       provide: TOKEN_CONFIG,
       inject: [ConfigService],
