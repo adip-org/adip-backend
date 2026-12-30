@@ -130,7 +130,12 @@ export class WorkerService {
     const row = await this.repo.getById(referralId);
     if (!row || !info.woredaIds.includes(row.woredaId))
       throw new NotFoundError();
-    return this.hydrate(user.id, row);
+    if (row.status === 'cancelled') throw new NotFoundError();
+    const dto = await this.hydrate(user.id, row);
+    // CR-007: opening the detail is the point after which the farmer can
+    // no longer edit or delete the report. The queue list does not stamp.
+    await this.repo.markOpened(referralId, user.id);
+    return dto;
   }
 
   async getInternalReply(replyId: string): Promise<ReplyDto> {

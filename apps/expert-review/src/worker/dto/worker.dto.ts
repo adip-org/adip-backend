@@ -118,6 +118,10 @@ export class CaseViewDto {
   @ApiProperty({ format: 'uuid', nullable: true })
   photoId!: string | null;
 
+  /** CR-013: every photo on the case, oldest first (max 5). */
+  @ApiProperty({ type: [String], format: 'uuid' })
+  photoIds!: string[];
+
   @ApiProperty()
   referralPending!: boolean;
 

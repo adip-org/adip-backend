@@ -26,7 +26,7 @@ export interface ReferralRecord {
   farmerId: string;
   woredaId: string;
   reason: string;
-  status: 'open' | 'answered';
+  status: 'open' | 'answered' | 'cancelled';
   createdAt: Date;
   reply: StoredReply | null;
 }
@@ -56,7 +56,7 @@ interface ReferralSqlRow {
   farmer_id: string;
   woreda_id: string;
   reason: string;
-  status: 'open' | 'answered';
+  status: 'open' | 'answered' | 'cancelled';
   created_at: Date;
   reply_id: string | null;
   action: 'advise' | 'request_clearer_photo' | null;
@@ -163,7 +163,7 @@ export class WorkerRepository {
     }
     const { rows } = await this.pool.query<ReferralSqlRow>(
       `${REFERRAL_SELECT}
-       WHERE r.woreda_id = ANY($1::uuid[])
+       WHERE r.woreda_id = ANY($1::uuid[]) AND r.status <> 'cancelled'
        ${cursorClause}
        ORDER BY r.created_at DESC, r.id DESC
        LIMIT $2`,
@@ -185,6 +185,22 @@ export class WorkerRepository {
       [referralId],
     );
     return rows[0] ? mapRow(rows[0]) : null;
+  }
+
+  /**
+   * CR-007: first time a worker opens the referral detail, stamp it. From
+   * then on the farmer can no longer edit or delete the report. Idempotent:
+   * later opens keep the first opener/time. Cancelled referrals (farmer
+   * deleted the report) are not stamped.
+   */
+  async markOpened(referralId: string, workerId: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE expert_review.referrals
+       SET opened_at = COALESCE(opened_at, now()),
+           opened_by = COALESCE(opened_by, $2)
+       WHERE id = $1 AND status = 'open'`,
+      [referralId, workerId],
+    );
   }
 
   async getReplyById(replyId: string): Promise<StoredReply | null> {
@@ -261,8 +277,9 @@ export class WorkerRepository {
       woreda_id: string;
       farmer_id: string;
       case_id: string;
+      status: 'open' | 'answered' | 'cancelled';
     }>(
-      `SELECT woreda_id, farmer_id, case_id
+      `SELECT woreda_id, farmer_id, case_id, status
        FROM expert_review.referrals
        WHERE id = $1
        FOR UPDATE`,
@@ -273,6 +290,12 @@ export class WorkerRepository {
       !input.woredaIds.includes(locked.rows[0].woreda_id)
     ) {
       throw new NotFoundError();
+    }
+    if (locked.rows[0].status === 'cancelled') {
+      // CR-007: farmer deleted the report before it was opened.
+      throw new ConflictError(
+        'This report was deleted by the farmer and can no longer be answered.',
+      );
     }
 
     const key = await client.query<{
@@ -339,9 +362,11 @@ export class WorkerRepository {
 
     await client.query(
       `UPDATE expert_review.referrals
-       SET status = 'answered', answered_at = $2
+       SET status = 'answered', answered_at = $2,
+           opened_at = COALESCE(opened_at, $2),
+           opened_by = COALESCE(opened_by, $3)
        WHERE id = $1`,
-      [input.referralId, reply.created_at],
+      [input.referralId, reply.created_at, input.workerId],
     );
     await client.query(
       `INSERT INTO expert_review.outbox
