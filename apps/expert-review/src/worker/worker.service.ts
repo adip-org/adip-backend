@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { AuthUser, ConflictError, NotFoundError } from '@app/common';
+import {
+  AuthUser,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '@app/common';
 import {
   CROP_CASE_ADAPTER,
   type CropCaseAdapter,
@@ -47,8 +52,46 @@ export function decideReply(input: {
 
 export function replyRequestHash(body: ReplyInputDto): string {
   return createHash('sha256')
-    .update(JSON.stringify({ action: body.action, message: body.message }))
+    .update(
+      JSON.stringify({
+        action: body.action,
+        message: body.message,
+        correctionVerdict: body.correctionVerdict ?? null,
+        correctedLabel: body.correctedLabel ?? null,
+        correctionNote: body.correctionNote ?? null,
+      }),
+    )
     .digest('hex');
+}
+
+/**
+ * E03 correction rules (CR-009): a verdict of partly_correct/incorrect
+ * needs the corrected label the farmer will see; a verdict of correct
+ * must not carry one; a label or note without a verdict is rejected so
+ * a correction is never stored half-described.
+ */
+export function validateCorrection(body: ReplyInputDto): void {
+  const verdict = body.correctionVerdict;
+  if (!verdict) {
+    if (body.correctedLabel || body.correctionNote) {
+      throw new ValidationError({
+        correctionVerdict: ['Choose whether the AI feedback is correct.'],
+      });
+    }
+    return;
+  }
+  if (verdict === 'correct' && body.correctedLabel) {
+    throw new ValidationError({
+      correctedLabel: [
+        'The AI label was marked correct, so no corrected label is needed.',
+      ],
+    });
+  }
+  if (verdict !== 'correct' && !body.correctedLabel) {
+    throw new ValidationError({
+      correctedLabel: ['Enter the correct issue.'],
+    });
+  }
 }
 
 @Injectable()
@@ -87,7 +130,12 @@ export class WorkerService {
     const row = await this.repo.getById(referralId);
     if (!row || !info.woredaIds.includes(row.woredaId))
       throw new NotFoundError();
-    return this.hydrate(user.id, row);
+    if (row.status === 'cancelled') throw new NotFoundError();
+    const dto = await this.hydrate(user.id, row);
+    // CR-007: opening the detail is the point after which the farmer can
+    // no longer edit or delete the report. The queue list does not stamp.
+    await this.repo.markOpened(referralId, user.id);
+    return dto;
   }
 
   async getInternalReply(replyId: string): Promise<ReplyDto> {
@@ -102,6 +150,7 @@ export class WorkerService {
     idempotencyKey: string,
     body: ReplyInputDto,
   ): Promise<ReplyDto> {
+    validateCorrection(body);
     const info = await this.identity.getUser(user.id);
     const row = await this.repo.getById(referralId);
     if (!row || !info.woredaIds.includes(row.woredaId))
@@ -130,6 +179,9 @@ export class WorkerService {
       requestHash,
       action: body.action,
       message: body.message,
+      correctionVerdict: body.correctionVerdict ?? null,
+      correctedLabel: body.correctedLabel ?? null,
+      correctionNote: body.correctionNote ?? null,
     });
     await this.tryDeliver(reply.id);
     return reply;

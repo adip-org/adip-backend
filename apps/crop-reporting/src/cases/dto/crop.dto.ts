@@ -113,6 +113,16 @@ export class ReplyDto {
 
   @ApiProperty({ format: 'uuid' })
   caseId!: string;
+
+  /** E03 correction of the preliminary AI assessment (CR-009), if any. */
+  @ApiPropertyOptional({
+    enum: ['correct', 'partly_correct', 'incorrect'],
+    nullable: true,
+  })
+  correctionVerdict!: 'correct' | 'partly_correct' | 'incorrect' | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  correctedLabel!: string | null;
 }
 
 export class CaseDto {
@@ -128,8 +138,13 @@ export class CaseDto {
   @ApiProperty({ enum: ['submitted', 'assessed', 'referred', 'answered'] })
   status!: 'submitted' | 'assessed' | 'referred' | 'answered';
 
+  /** Newest photo (the current one); null when the case has no photo. */
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   photoId!: string | null;
+
+  /** CR-013: every photo on the case, oldest first (max 5). */
+  @ApiProperty({ type: [String], format: 'uuid' })
+  photoIds!: string[];
 
   @ApiProperty()
   referralPending!: boolean;

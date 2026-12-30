@@ -4,6 +4,12 @@ FarmWise is a crop health reporting and expert review platform built for Ethiopi
 
 > For deep engineering rules, migrations, internal routes, outbox mechanics, and DoD checklists, read [docs/TECHNICAL.md](docs/TECHNICAL.md).  
 > Project documentation PDF: [FarmWise_SCD_Project_Documentation_Final.pdf](FarmWise_SCD_Project_Documentation_Final.pdf) (also in [docs/FarmWise_SCD_Project_Documentation_Final.pdf](docs/FarmWise_SCD_Project_Documentation_Final.pdf)).
+>
+> API contract: [docs/contracts/openapi.draft.yaml](docs/contracts/openapi.draft.yaml)
+> (see [docs/contracts/README.md](docs/contracts/README.md)) ·
+> Documentation index: [docs/README.md](docs/README.md) ·
+> Rules, ownership and commands: [AGENTS.md](AGENTS.md) — read it before
+> changing anything; where documents disagree, it wins.
 
 ## 🌐 Live Demo
 
@@ -110,7 +116,19 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Check health endpoints: `http://localhost:3001/health`, `3002/health`, `3004/health`, `3005/health`, `3006/health`.
+Check the five public services are up (ai-assessment on 3003 has no host
+port; it is reachable only inside the Compose network):
+
+```bash
+curl http://127.0.0.1:3001/health   # auth
+curl http://127.0.0.1:3002/health   # crop-reporting
+curl http://127.0.0.1:3004/health   # expert-review
+curl http://127.0.0.1:3005/health   # notifications
+curl http://127.0.0.1:3006/health   # report-management
+```
+
+Do not use `docker compose down -v` unless you mean to delete the local
+database.
 
 ---
 
@@ -181,7 +199,7 @@ npm run test:e2e
 - 🌾 **Crop Reporting** — Case CRUD, woreda/crop lookups, Cloudinary-backed protected photos, idempotent `Idempotency-Key` mutations
 - 🤖 **AI Crop Assessment** — Internal-only Gemini Vision analysis returning `successful`, `uncertain`, `unsupported`, or `failed` with confidence & reason
 - 👨‍🌾 **Expert Review** — Woreda-scoped referral queue, case detail with photo/AI context, one-shot replies (`advise` or `request_clearer_photo`)
-- 🔔 **Durable Notifications** — Transactional outbox delivering `WorkerReplied` events to `crop-reporting` and `notifications` with exponential backoff
+- 🔔 **Durable Notifications** — Transactional outbox delivering `WorkerReplied` events to `crop-reporting` and `notifications` with exponential backoff; FCM push to the farmer's devices, with an AfroMessage SMS alert when no device takes the push (CR-004/CR-005)
 - 📊 **Reports & Excel Export** — Scoped KPI summary (pending, answered, average reply time), filtered case list, sanitized `.xlsx` export
 
 ---
@@ -207,12 +225,12 @@ npm run test:e2e
 - Atomic reply save + outbox write; background dispatcher delivers `WorkerReplied` to `crop-reporting` and `notifications`.
 
 ### 5. 🔔 Notifications (`notifications`)
-- Idempotent event consumer storing farmer alerts with unread count and mark-as-read (`POST /v1/notifications/:notificationId/read`).
+- Idempotent event consumer storing farmer alerts with unread count and mark-as-read (`POST /v1/notifications/:notificationId/read`); device-token registration (`PUT`/`DELETE /v1/notifications/device-tokens`) for FCM push, SMS fallback via AfroMessage when push cannot reach the farmer.
 
 ### 6. 📊 Reporting (`report-management`)
 - Stateless aggregation over authorized case snapshots with date/status filtering and formula-safe Excel export (`GET /v1/worker/reports/export`, capped at 5,000 rows).
 
-*(Out of scope for current v1: OS push notifications, SMS/OTP, email delivery, payments, Redis/message brokers, OAuth, and farmer–expert chat.)*
+*(Out of scope for current v1: email delivery, payments, Redis/message brokers, OAuth, and farmer–expert chat.)*
 
 ---
 
