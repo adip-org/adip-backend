@@ -16,6 +16,14 @@ import {
   IDENTITY_ADAPTER,
   type IdentityAdapter,
 } from '../src/worker/adapters/identity.adapter';
+import {
+  CROP_DELIVERY_ADAPTER,
+  type CropDeliveryAdapter,
+} from '../src/worker/adapters/crop-delivery.adapter';
+import {
+  NOTIFICATION_DELIVERY_ADAPTER,
+  type NotificationDeliveryAdapter,
+} from '../src/worker/adapters/notification-delivery.adapter';
 
 describe('expert-review referrals (real PostgreSQL)', () => {
   let app: INestApplication<App>;
@@ -24,6 +32,8 @@ describe('expert-review referrals (real PostgreSQL)', () => {
   let farmerToken: string;
   let cropToken: string;
   const caseIds: string[] = [];
+  const cropDeliveries: string[] = [];
+  const notificationDeliveries: string[] = [];
 
   const workerId = '00000000-0000-4000-8000-000000000003';
   const farmerId = '00000000-0000-4000-8000-000000000001';
@@ -56,6 +66,25 @@ describe('expert-review referrals (real PostgreSQL)', () => {
       getPhoto: () => Promise.resolve(),
     };
 
+    // Replying delivers the WorkerReplied outbox row inline, so the two
+    // delivery adapters must be faked like identity/crop above. Left real,
+    // each reply POST awaited an HTTP fetch to a service that is not
+    // running here (5s AbortSignal.timeout per attempt in
+    // postWorkerReplied), which pushed reply tests past Jest's 5s default
+    // timeout. Recording fakes keep the delivery assertions below real.
+    const cropDelivery: CropDeliveryAdapter = {
+      deliver: (event) => {
+        cropDeliveries.push(event.replyId);
+        return Promise.resolve();
+      },
+    };
+    const notificationDelivery: NotificationDeliveryAdapter = {
+      deliver: (event) => {
+        notificationDeliveries.push(event.replyId);
+        return Promise.resolve();
+      },
+    };
+
     const moduleRef = await Test.createTestingModule({
       imports: [ExpertReviewModule],
     })
@@ -63,6 +92,10 @@ describe('expert-review referrals (real PostgreSQL)', () => {
       .useValue(identity)
       .overrideProvider(CROP_CASE_ADAPTER)
       .useValue(crop)
+      .overrideProvider(CROP_DELIVERY_ADAPTER)
+      .useValue(cropDelivery)
+      .overrideProvider(NOTIFICATION_DELIVERY_ADAPTER)
+      .useValue(notificationDelivery)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -253,6 +286,12 @@ describe('expert-review referrals (real PostgreSQL)', () => {
     );
     expect(replies.rows[0]?.n).toBe(1);
     expect(outbox.rows[0]?.n).toBe(1);
+    // The stored reply was delivered once to each destination, inline.
+    const replyId = readId(first.body);
+    expect(cropDeliveries.filter((id) => id === replyId)).toHaveLength(1);
+    expect(notificationDeliveries.filter((id) => id === replyId)).toHaveLength(
+      1,
+    );
   });
 
   it('returns a stored reply to crop reporting through the internal lookup', async () => {
