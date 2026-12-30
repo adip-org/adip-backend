@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.8.0
+  version: 0.9.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
@@ -163,6 +163,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-roles: []
+  /auth/password-reset/request:
+    post:
+      operationId: auth_post_auth_password_reset_request
+      tags:
+      - auth
+      description: 'CR-010: request an SMS one-time code to reset the password. Always 202 with the same generic body, whether or not the phone is registered. Per-IP and per-phone rate limited.'
+      servers:
+      - url: http://localhost:3001/v1
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '202':
+          description: Accepted (generic; does not reveal registration)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetAccepted'
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/password-reset/confirm:
+    post:
+      operationId: auth_post_auth_password_reset_confirm
+      tags:
+      - auth
+      description: 'CR-010: set a new password with the SMS code. One generic INVALID_RESET_CODE error for unknown, expired, exhausted or wrong codes.'
+      servers:
+      - url: http://localhost:3001/v1
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+      responses:
+        '204':
+          description: Password updated
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid reset code (generic)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /auth/logout:
     post:
       operationId: auth_post_auth_logout
@@ -2791,6 +2861,37 @@ components:
       - code
       - message
       - requestId
+      additionalProperties: false
+    PasswordResetRequest:
+      type: object
+      properties:
+        phone: *id008
+      required:
+      - phone
+      additionalProperties: false
+    PasswordResetAccepted:
+      type: object
+      properties:
+        message: *id008
+      required:
+      - message
+      additionalProperties: false
+    PasswordResetConfirm:
+      type: object
+      properties:
+        phone: *id008
+        code:
+          type: string
+          pattern: ^\d{6}$
+        newPassword:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 128
+      required:
+      - phone
+      - code
+      - newPassword
       additionalProperties: false
     Login:
       type: object

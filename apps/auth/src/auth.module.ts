@@ -21,6 +21,14 @@ import {
   TOKEN_CONFIG,
   type TokenConfig,
 } from './sessions/sessions.service';
+import {
+  AfroMessageOtpProvider,
+  afroMessageSettingsFromEnv,
+} from './password-reset/afromessage-otp.provider';
+import { NoopOtpProvider, OtpProvider } from './password-reset/otp-provider';
+import { PasswordResetController } from './password-reset/password-reset.controller';
+import { PasswordResetRepository } from './password-reset/password-reset.repository';
+import { PasswordResetService } from './password-reset/password-reset.service';
 import { InternalUsersController } from './users/internal-users.controller';
 import { UsersRepository } from './users/users.repository';
 
@@ -35,12 +43,29 @@ import { UsersRepository } from './users/users.repository';
   ],
   controllers: [
     SessionsController,
+    PasswordResetController,
     RegistrationController,
     ProfileController,
     InternalUsersController,
   ],
   providers: [
     UsersRepository,
+    PasswordResetRepository,
+    PasswordResetService,
+    {
+      // AfroMessage OTP when configured (same key as CR-005), otherwise a
+      // no-op: reset requests are accepted generically and send nothing.
+      provide: OtpProvider,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): OtpProvider => {
+        const settings = afroMessageSettingsFromEnv((k) =>
+          config.get<string>(k),
+        );
+        return settings
+          ? new AfroMessageOtpProvider(settings)
+          : new NoopOtpProvider();
+      },
+    },
     SessionsService,
     RegistrationService,
     ProfileService,
