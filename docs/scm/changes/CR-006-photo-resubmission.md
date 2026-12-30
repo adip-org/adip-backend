@@ -61,7 +61,7 @@ losing the case history, symptoms and the worker's context.
   photo, replaced only after a worker request.
 - Interfaces: case `status` gains `photo_requested`; clients must
   handle it. Photo upload semantics widen only in that status.
-- Data: migration `202612290100_photo_resubmission.sql` widens the
+- Data: migration `202612311000_photo_resubmission.sql` widens the
   case status check and drops the one-photo and one-reply uniqueness
   constraints, adding lookup indexes. No rows are rewritten.
 - Tests: backend unit tests cover the reply decision after reopening

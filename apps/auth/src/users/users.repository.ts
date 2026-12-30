@@ -63,6 +63,22 @@ const INSERT_USER = `
      woreda_id, requested_woreda_id)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
 
+/** A worker waiting for an office decision (CR-011, internal only). */
+export interface PendingWorker {
+  id: string;
+  fullName: string;
+  phone: string;
+  requestedWoredaId: string | null;
+  createdAt: string;
+}
+
+export type ApproveWorkerOutcome =
+  | { kind: 'approved' | 'already_active'; woredaIds: string[] }
+  | { kind: 'not_found' | 'not_pending' };
+
+export type RejectWorkerOutcome =
+  'rejected' | 'already_rejected' | 'not_found' | 'not_pending';
+
 /** auth schema only. Parameterized SQL only. */
 @Injectable()
 export class UsersRepository {
@@ -183,6 +199,124 @@ export class UsersRepository {
       `UPDATE auth.users SET password_hash = $2 WHERE id = $1`,
       [id, passwordHash],
     );
+  }
+
+  /** When the account was created (own-account export, CR-015). */
+  async findCreatedAt(id: string): Promise<string | null> {
+    const { rows } = await this.pool.query<{ created_at: Date }>(
+      `SELECT created_at FROM auth.users WHERE id = $1`,
+      [id],
+    );
+    return rows[0] ? rows[0].created_at.toISOString() : null;
+  }
+
+  /** Pending workers, oldest sign-up first. Internal office use (CR-011). */
+  async listPendingWorkers(limit = 100): Promise<PendingWorker[]> {
+    const { rows } = await this.pool.query<{
+      id: string;
+      full_name: string;
+      phone_normalized: string;
+      requested_woreda_id: string | null;
+      created_at: Date;
+    }>(
+      `SELECT id, full_name, phone_normalized, requested_woreda_id, created_at
+         FROM auth.users
+        WHERE role = 'extension_worker' AND status = 'pending_approval'
+        ORDER BY created_at, id
+        LIMIT $1`,
+      [limit],
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      fullName: row.full_name,
+      phone: row.phone_normalized,
+      requestedWoredaId: row.requested_woreda_id,
+      createdAt: row.created_at.toISOString(),
+    }));
+  }
+
+  /**
+   * Approves a pending worker in ONE transaction: status -> active,
+   * optional staff ID recorded, woreda assignments inserted (default:
+   * the requested woreda). The row lock makes concurrent decisions
+   * safe; approving an already-active worker changes nothing and
+   * returns the current assignments (safe retry).
+   */
+  async approveWorker(
+    id: string,
+    woredaIds: string[] | null,
+    staffId: string | null,
+  ): Promise<ApproveWorkerOutcome> {
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{
+        role: string;
+        status: string;
+        requested_woreda_id: string | null;
+      }>(
+        `SELECT role, status, requested_woreda_id
+           FROM auth.users WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = rows[0];
+      if (!row || row.role !== 'extension_worker') {
+        return { kind: 'not_found' } as const;
+      }
+      if (row.status === 'active') {
+        const assigned = await client.query<{ area_id: string }>(
+          `SELECT area_id FROM auth.worker_assignments
+            WHERE worker_id = $1 ORDER BY area_id`,
+          [id],
+        );
+        return {
+          kind: 'already_active',
+          woredaIds: assigned.rows.map((r) => r.area_id),
+        } as const;
+      }
+      if (row.status !== 'pending_approval') {
+        return { kind: 'not_pending' } as const;
+      }
+      const ids =
+        woredaIds ?? (row.requested_woreda_id ? [row.requested_woreda_id] : []);
+      await client.query(
+        `UPDATE auth.users
+            SET status = 'active',
+                staff_id = COALESCE($2, staff_id)
+          WHERE id = $1`,
+        [id, staffId],
+      );
+      if (ids.length) {
+        await client.query(
+          `INSERT INTO auth.worker_assignments (worker_id, area_id)
+           SELECT $1, unnest($2::uuid[])
+           ON CONFLICT DO NOTHING`,
+          [id, ids],
+        );
+      }
+      return { kind: 'approved', woredaIds: [...ids].sort() } as const;
+    });
+  }
+
+  /**
+   * Rejects a pending worker (status -> 'rejected') under the same row
+   * lock. Repeating a rejection changes nothing. An active worker is
+   * 'not_pending': removing a working account is suspension, not this.
+   */
+  async rejectWorker(id: string): Promise<RejectWorkerOutcome> {
+    return withTransaction(this.pool, async (client) => {
+      const { rows } = await client.query<{ role: string; status: string }>(
+        `SELECT role, status FROM auth.users WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      const row = rows[0];
+      if (!row || row.role !== 'extension_worker') return 'not_found';
+      if (row.status === 'rejected') return 'already_rejected';
+      if (row.status !== 'pending_approval') return 'not_pending';
+      await client.query(
+        `UPDATE auth.users SET status = 'rejected' WHERE id = $1`,
+        [id],
+      );
+      return 'rejected';
+    });
   }
 
   private async insertUser(

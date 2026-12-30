@@ -153,10 +153,8 @@ describe('crop-reporting cases e2e (real PostgreSQL)', () => {
     } finally {
       await cleanup.end();
     }
-    await pool.query(
-      'DELETE FROM crop_reporting.mutation_keys WHERE actor_id IN ($1, $2)',
-      [farmerAId, farmerBId],
-    );
+    // Cleanup above runs as the migrator. The service role has no DELETE
+    // on mutation_keys, and the service never needs it.
     await app.close();
   });
 

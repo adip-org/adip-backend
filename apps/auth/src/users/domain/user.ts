@@ -4,6 +4,7 @@ export const ACCOUNT_STATUSES = [
   'active',
   'pending_approval',
   'suspended',
+  'rejected',
 ] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
@@ -55,6 +56,21 @@ export interface ProfileView {
 }
 
 /** Fields a user may change on their own profile. Undefined = keep. */
+/**
+ * The signed-in user's own account export (GET /me/export, CR-015).
+ * Auth-service data only in this slice: cases/photos, referrals and
+ * notifications live in other services and are NOT included yet
+ * (see docs/features/account-deletion-export.md). No password hash.
+ */
+export interface AccountExportView {
+  exportedAt: string;
+  account: ProfileView & {
+    status: AccountStatus;
+    /** ISO timestamp the account was created. */
+    createdAt: string;
+  };
+}
+
 export interface ProfileChanges {
   fullName?: string;
   phoneNormalized?: string;

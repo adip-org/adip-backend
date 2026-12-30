@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Patch,
@@ -17,6 +18,7 @@ import {
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUser, JwtAuthGuard, type AuthUser } from '@app/common';
 import {
+  AccountExportDto,
   PasswordChangeDto,
   ProfileDto,
   ProfileUpdateDto,
@@ -36,6 +38,22 @@ export class ProfileController {
   @ApiOkResponse({ type: ProfileDto })
   get(@CurrentUser() user: AuthUser): Promise<ProfileDto> {
     return this.profiles.getProfile(user.id);
+  }
+
+  /**
+   * GET /v1/me/export (CR-015): own account data as a JSON download.
+   * Rate-limited like the password route: it returns personal data.
+   */
+  @Get('export')
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="farmwise-account-export.json"',
+  )
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOkResponse({ type: AccountExportDto })
+  exportAccount(@CurrentUser() user: AuthUser): Promise<AccountExportDto> {
+    return this.profiles.exportAccount(user.id);
   }
 
   /** PATCH /v1/me/profile: absolute values, so a repeat is harmless. */

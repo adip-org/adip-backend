@@ -46,6 +46,30 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # HTTP tests that need PostgreSQL are named *.e2e-spec.ts.
-      # They stay out of this job until a database service is part of CI.
+      # HTTP tests that need PostgreSQL are named *.e2e-spec.ts and run in
+      # the e2e job below.
       - run: npx jest --testPathIgnorePatterns=e2e-spec --forceExit
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Throwaway .env for this run only: random DB passwords, JWT keys and
+      # service credentials, made the same way a new developer makes theirs.
+      - run: npm run setup:env
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name pg -p 127.0.0.1:5432:5432             -e POSTGRES_DB=adip -e POSTGRES_USER=adip_migrator             -e POSTGRES_PASSWORD="$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)"             postgres:17-alpine
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U adip_migrator -d adip && exit 0
+            sleep 2
+          done
+          docker logs pg
+          exit 1
+      - run: npm run db:seed
+      - run: npx jest --config ./jest-e2e.json --runInBand --forceExit

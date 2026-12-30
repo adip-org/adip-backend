@@ -83,3 +83,15 @@ export class PasswordChangeDto {
   @Length(8, 128, { message: 'Use at least 8 characters.' })
   newPassword!: string;
 }
+
+/** OpenAPI `AccountExport`: GET /v1/me/export (CR-015). Own account only. */
+export class AccountExportDto {
+  @ApiProperty({ format: 'date-time' })
+  exportedAt!: string;
+
+  @ApiProperty({
+    description:
+      'Auth-service account data only; cases/photos/referrals/notifications are not included yet.',
+  })
+  account!: ProfileDto & { status: string; createdAt: string };
+}

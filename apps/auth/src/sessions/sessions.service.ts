@@ -62,7 +62,14 @@ export class SessionsService {
       password,
       user?.passwordHash ?? this.dummyHash,
     );
-    if (!user || !ok || user.status === 'suspended') throw invalidCredentials();
+    if (
+      !user ||
+      !ok ||
+      user.status === 'suspended' ||
+      user.status === 'rejected'
+    ) {
+      throw invalidCredentials();
+    }
     // Only someone who knows the password learns the account is pending.
     if (user.status === 'pending_approval') {
       throw new ForbiddenError(
