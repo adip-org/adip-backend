@@ -12,3 +12,6 @@ Draft record for the 13–15 December 2026 change-request window. These forms de
 | CR-014 | 29 December 2026 | Alerts beyond SMS: confirm push/SMS channels and gaps, e-mail rejected, WhatsApp deferred (spec only) | Eyobed Demissie (remaining-features list, item D12) | Spec on `feature/alerts-spec` in `adip-backend`; not merged, no new channel implemented | Not recorded |
 
 The forms are `CR-001-self-registration.md`, `CR-002-review-without-ai.md`, `CR-003-defer-reply-delivery.md`, `CR-004-push-notifications.md`, and `CR-005-sms-reply-alerts.md`, and `CR-014-alerts-beyond-sms.md`.
+| CR-012 | 29 December 2026 | Case-scoped farmer ↔ extension-worker chat (spec only; chat stays out of scope until CCB approves) | Eyobed Demissie (remaining-features list, item D9) | Spec on `feature/chat-spec` in `adip-backend`; not merged, not implemented | Not recorded |
+
+The forms are `CR-001-self-registration.md`, `CR-002-review-without-ai.md`, `CR-003-defer-reply-delivery.md`, `CR-004-push-notifications.md`, and `CR-005-sms-reply-alerts.md`, and `CR-012-case-chat.md`.
