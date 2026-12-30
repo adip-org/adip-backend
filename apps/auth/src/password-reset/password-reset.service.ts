@@ -124,17 +124,19 @@ export class PasswordResetService {
       throw invalidCode();
     }
 
+    // Reserve the attempt atomically before asking the provider, so
+    // parallel guesses cannot go past RESET_MAX_ATTEMPTS.
+    if (!(await this.challenges.reserveAttempt(hash, RESET_MAX_ATTEMPTS))) {
+      throw invalidCode();
+    }
     let verified = false;
     try {
       verified = await this.otp.verify(normalized, code, challenge.vc);
     } catch {
-      // Provider unavailable: answer generically without burning an attempt.
+      // Provider unavailable: generic answer (the attempt stays used).
       throw invalidCode();
     }
-    if (!verified) {
-      await this.challenges.recordAttempt(hash);
-      throw invalidCode();
-    }
+    if (!verified) throw invalidCode();
 
     const user = await this.users.findById(challenge.userId);
     if (

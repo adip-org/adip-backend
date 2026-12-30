@@ -7,6 +7,7 @@ import { NoopOtpProvider, OtpProvider } from './otp-provider';
 import {
   PasswordResetService,
   RESET_ACCEPTED_MESSAGE,
+  RESET_MAX_ATTEMPTS,
   phoneHash,
 } from './password-reset.service';
 import type { ResetChallenge } from './password-reset.repository';
@@ -48,10 +49,13 @@ function makeService(otp: OtpProvider = new FakeOtp()) {
       rows.set(row.phoneHash, row);
       return Promise.resolve();
     }),
-    recordAttempt: jest.fn((hash: string) => {
+    // Mirrors the SQL: one atomic check-and-increment, like UPDATE ... WHERE
+    // attempts < max RETURNING.
+    reserveAttempt: jest.fn((hash: string, max: number) => {
       const row = rows.get(hash);
-      if (row) row.attempts += 1;
-      return Promise.resolve();
+      if (!row || row.attempts >= max) return Promise.resolve(false);
+      row.attempts += 1;
+      return Promise.resolve(true);
     }),
     clear: jest.fn((hash: string) => {
       rows.delete(hash);
@@ -160,6 +164,20 @@ describe('PasswordResetService.confirm (CR-010)', () => {
       service.confirm(phone, '000000', 'a-new-password-1'),
     ).rejects.toMatchObject({ code: 'INVALID_RESET_CODE' });
     expect(rows.get(phoneHash(phone))?.attempts).toBe(1);
+  });
+
+  it('parallel guesses cannot use more than the allowed attempts', async () => {
+    const otp = new FakeOtp();
+    const { service } = makeService(otp);
+    await service.request(phone);
+    const verify = jest.spyOn(otp, 'verify');
+    const guesses = Array.from({ length: 12 }, (_, i) =>
+      service
+        .confirm(phone, String(100000 + i), 'a-new-password-1')
+        .catch((e: unknown) => e),
+    );
+    await Promise.all(guesses);
+    expect(verify).toHaveBeenCalledTimes(RESET_MAX_ATTEMPTS);
   });
 
   it('rejects unknown, expired and exhausted challenges the same way', async () => {

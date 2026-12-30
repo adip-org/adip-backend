@@ -86,13 +86,19 @@ export class PasswordResetRepository {
     );
   }
 
-  async recordAttempt(phoneHash: string): Promise<void> {
-    await this.pool.query(
+  /**
+   * Uses up one confirm attempt in a single statement, before the code is
+   * checked, so parallel guesses cannot pass the limit. False when the
+   * attempts are used up (or the challenge is gone).
+   */
+  async reserveAttempt(phoneHash: string, max: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
       `UPDATE auth.password_reset_challenges
           SET attempts = attempts + 1, updated_at = now()
-        WHERE phone_hash = $1`,
-      [phoneHash],
+        WHERE phone_hash = $1 AND attempts < $2`,
+      [phoneHash, max],
     );
+    return rowCount === 1;
   }
 
   async clear(phoneHash: string): Promise<void> {

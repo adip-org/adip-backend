@@ -1,6 +1,8 @@
 -- auth: forgot/reset password by SMS one-time code (CR-010). Owner: Habib.
 -- One row per phone, keyed by SHA-256 of the normalized number so the
--- table is not a phone list. Rows are also kept for unregistered numbers
+-- table holds no readable phone numbers. Ethiopian numbers are few enough
+-- that the hash can be reversed by brute force, so treat this table as
+-- personal data all the same. Rows are also kept for unregistered numbers
 -- (user_id/vc NULL) so per-phone rate limiting does not reveal whether a
 -- phone is registered. The code itself is never stored: vc is
 -- AfroMessage's verification-session id, used server-side only.
