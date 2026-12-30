@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
@@ -23,6 +23,21 @@ export class ReferralRequestDto {
   @MinLength(1)
   @MaxLength(200)
   reason!: string;
+}
+
+/** CR-007: referral state for the crop-reporting edit/delete rule. */
+export class ReferralStateDto {
+  @ApiProperty()
+  exists!: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['open', 'answered', 'cancelled'],
+    nullable: true,
+  })
+  status!: 'open' | 'answered' | 'cancelled' | null;
+
+  @ApiProperty()
+  opened!: boolean;
 }
 
 export class ReferralAckDto {
