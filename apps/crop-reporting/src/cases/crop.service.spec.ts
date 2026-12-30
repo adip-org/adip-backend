@@ -1,5 +1,10 @@
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenError, NotFoundError, ValidationError } from '@app/common';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '@app/common';
 import { CropRepository } from './crop.repository';
 import {
   CropService,
@@ -247,6 +252,10 @@ describe('CropService', () => {
     (repo.markReferralAccepted as unknown as jest.Mock) = markReferralAccepted;
     const review: ReviewClient = {
       createReferral: jest.fn().mockRejectedValue(new Error('down')),
+      getReferralState: jest
+        .fn()
+        .mockResolvedValue({ exists: false, status: null, opened: false }),
+      cancelReferral: jest.fn().mockResolvedValue(undefined),
     };
     const service = new CropService(
       repo,
@@ -289,6 +298,10 @@ describe('CropService', () => {
     });
     const review: ReviewClient = {
       createReferral: jest.fn().mockResolvedValue({ id: 'ref-1', caseId }),
+      getReferralState: jest
+        .fn()
+        .mockResolvedValue({ exists: false, status: null, opened: false }),
+      cancelReferral: jest.fn().mockResolvedValue(undefined),
     };
     const service = new CropService(
       repo,
@@ -334,7 +347,13 @@ describe('CropService', () => {
     ).requeueAssessmentJob = requeueAssessmentJob;
 
     const createReferral = jest.fn().mockResolvedValue({ id: 'ref-1', caseId });
-    const review: ReviewClient = { createReferral };
+    const review: ReviewClient = {
+      createReferral,
+      getReferralState: jest
+        .fn()
+        .mockResolvedValue({ exists: false, status: null, opened: false }),
+      cancelReferral: jest.fn().mockResolvedValue(undefined),
+    };
     const assess = jest.fn().mockResolvedValue({
       outcome: 'uncertain',
       label: null,
@@ -402,6 +421,10 @@ describe('CropService', () => {
     const createReferral = jest.fn().mockResolvedValue(undefined);
     const okReview: ReviewClient = {
       createReferral,
+      getReferralState: jest
+        .fn()
+        .mockResolvedValue({ exists: false, status: null, opened: false }),
+      cancelReferral: jest.fn().mockResolvedValue(undefined),
     };
     const okService = new CropService(
       repo,
@@ -422,6 +445,10 @@ describe('CropService', () => {
 
     const downReview: ReviewClient = {
       createReferral: jest.fn().mockRejectedValue(new Error('review down')),
+      getReferralState: jest
+        .fn()
+        .mockResolvedValue({ exists: false, status: null, opened: false }),
+      cancelReferral: jest.fn().mockResolvedValue(undefined),
     };
     const downService = new CropService(
       repo,
@@ -618,6 +645,115 @@ describe('CropService', () => {
       );
       expect(res.buffer).toEqual(Buffer.from('jpeg-bytes'));
       expect(res.mime).toBe('image/jpeg');
+    });
+  });
+  describe('edit/delete before worker opens referral (CR-007)', () => {
+    const baseCase = {
+      id: caseId,
+      cropName: 'Maize',
+      symptoms: 'Leaf spots',
+      status: 'referred' as const,
+      photoId: 'photo-1',
+      referralPending: false,
+      assessment: null,
+      workerReply: null,
+      createdAt: '2026-12-09T09:00:00.000Z',
+      referredAt: '2026-12-09T10:00:00.000Z',
+    };
+
+    const makeEditService = (state: {
+      exists: boolean;
+      status: 'open' | 'answered' | 'cancelled' | null;
+      opened: boolean;
+    }) => {
+      const { repo } = makeService();
+      const getCaseForFarmer = jest.fn().mockResolvedValue(baseCase);
+      const deleteCase = jest
+        .fn()
+        .mockResolvedValue({ photoPublicIds: ['adip/cases/case/photo-1'] });
+      (repo as unknown as Record<string, jest.Mock>).getCaseForFarmer =
+        getCaseForFarmer;
+      (repo as unknown as Record<string, jest.Mock>).deleteCase = deleteCase;
+      const updateCase = (repo.updateCase as jest.Mock).mockResolvedValue({
+        ...baseCase,
+        symptoms: 'More spots',
+      });
+      const cancelReferral = jest.fn().mockResolvedValue(undefined);
+      const review: ReviewClient = {
+        createReferral: jest.fn(),
+        getReferralState: jest.fn().mockResolvedValue(state),
+        cancelReferral,
+      };
+      const deletePhoto = jest.fn().mockResolvedValue(undefined);
+      const storage: PhotoStorage = {
+        upload: jest.fn(),
+        download: jest.fn(),
+        delete: deletePhoto,
+      };
+      const service = new CropService(
+        repo,
+        new ConfigService({}),
+        undefined,
+        undefined,
+        review,
+        undefined,
+        storage,
+      );
+      return { service, updateCase, cancelReferral, deleteCase, deletePhoto };
+    };
+
+    it('allows editing symptoms while the referral is unopened', async () => {
+      const { service, updateCase } = makeEditService({
+        exists: true,
+        status: 'open',
+        opened: false,
+      });
+      const res = await service.updateCase(caseId, farmerUser, {
+        symptoms: 'More spots',
+      });
+      expect(res.symptoms).toBe('More spots');
+      expect(updateCase).toHaveBeenCalled();
+    });
+
+    it('rejects editing after a worker opened the referral', async () => {
+      const { service, updateCase } = makeEditService({
+        exists: true,
+        status: 'open',
+        opened: true,
+      });
+      await expect(
+        service.updateCase(caseId, farmerUser, { symptoms: 'More spots' }),
+      ).rejects.toThrow(ConflictError);
+      expect(updateCase).not.toHaveBeenCalled();
+    });
+
+    it('deletes by cancelling the referral first, then the case and photo', async () => {
+      const { service, cancelReferral, deleteCase, deletePhoto } =
+        makeEditService({
+          exists: true,
+          status: 'open',
+          opened: false,
+        });
+      await service.deleteCase(caseId, farmerUser);
+      expect(cancelReferral).toHaveBeenCalledWith(caseId);
+      expect(deleteCase).toHaveBeenCalledWith(caseId, farmerUser.id);
+      expect(deletePhoto).toHaveBeenCalledWith('adip/cases/case/photo-1');
+      expect(cancelReferral.mock.invocationCallOrder[0]).toBeLessThan(
+        deleteCase.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('does not delete when expert-review reports the referral opened', async () => {
+      const { service, cancelReferral, deleteCase } = makeEditService({
+        exists: true,
+        status: 'open',
+        opened: true,
+      });
+      cancelReferral.mockRejectedValue(new ConflictError('opened'));
+      await expect(service.deleteCase(caseId, farmerUser)).rejects.toThrow(
+        ConflictError,
+      );
+      expect(deleteCase).not.toHaveBeenCalled();
     });
   });
 });
