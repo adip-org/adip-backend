@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.10.0
+  version: 0.11.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
@@ -13,7 +13,10 @@ info:
     renumber at merge if the order changes). v0.7.0 adds multiple photos
     per case, maximum 5, AI assessed on the first photo only
     (Case.photoIds, CR-013). v0.10.0 adds own-account export (/me/export,
-    CR-015, auth data only).
+    CR-015, auth data only). v0.11.0 (CR-006) adds the photo_requested
+    case status. A request_clearer_photo reply leaves the case waiting on
+    the farmer, whose next photo is re-assessed and re-referred (the
+    0.5.0 number mentioned above was not used).
 paths:
   /auth/login/password:
     post:
@@ -1244,7 +1247,10 @@ paths:
       description: Upload one photo (multipart field photo, Idempotency-Key
         required). CR-013 - a case may carry up to 5 photos; the sixth upload
         returns 409. The AI assessment runs on the first photo only; extra
-        photos are for the extension worker.
+        photos are for the extension worker. CR-006 - while the case is
+        photo_requested (after a request_clearer_photo reply), the next photo
+        is the clearer photo; it is re-assessed and the case is re-referred
+        to the worker.
       servers:
       - url: http://localhost:3002/v1
       security:
@@ -1875,6 +1881,7 @@ paths:
           - assessed
           - referred
           - answered
+          - photo_requested
       - *id001
       - *id002
   /internal/events/worker-replied:

@@ -112,8 +112,11 @@ export class CaseViewDto {
   @ApiProperty()
   symptoms!: string;
 
-  @ApiProperty({ enum: ['submitted', 'assessed', 'referred', 'answered'] })
-  status!: 'submitted' | 'assessed' | 'referred' | 'answered';
+  @ApiProperty({
+    enum: ['submitted', 'assessed', 'referred', 'answered', 'photo_requested'],
+  })
+  status!:
+    'submitted' | 'assessed' | 'referred' | 'answered' | 'photo_requested';
 
   @ApiProperty({ format: 'uuid', nullable: true })
   photoId!: string | null;

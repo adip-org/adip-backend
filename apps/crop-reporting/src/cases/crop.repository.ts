@@ -27,7 +27,8 @@ interface CaseRow {
   crop_id: string;
   crop_name: string;
   symptoms: string;
-  status: 'submitted' | 'assessed' | 'referred' | 'answered';
+  status:
+    'submitted' | 'assessed' | 'referred' | 'answered' | 'photo_requested';
   referral_pending: boolean;
   created_at: Date;
   referred_at: Date | null;
@@ -584,6 +585,7 @@ export class CropRepository {
         throw new ConflictError('Upload already in progress.');
       }
 
+      const isResubmission = caseRes.rows[0].status === 'photo_requested';
       const existingPhotoCount = caseRes.rows[0].photo_ids.length;
       if (existingPhotoCount >= MAX_PHOTOS_PER_CASE) {
         throw new ConflictError(
@@ -624,7 +626,7 @@ export class CropRepository {
       // would spend AI calls and could flip a result the farmer/worker
       // already saw. (Photo resubmission after request_clearer_photo,
       // CR-006, is the deliberate exception and re-queues explicitly.)
-      if (existingPhotoCount === 0) {
+      if (existingPhotoCount === 0 || isResubmission) {
         const attemptId = randomUUID();
         await client.query(
           `INSERT INTO crop_reporting.jobs
@@ -642,6 +644,45 @@ export class CropRepository {
             }),
           ],
         );
+      }
+
+      if (isResubmission) {
+        // CR-006: the clearer photo replaces the current one (the old row
+        // stays as history). Re-assess it, and re-refer the case to the
+        // worker who asked for it even if the new assessment is confident:
+        // the worker, not the AI, closes a photo request.
+        await client.query(
+          `UPDATE crop_reporting.cases
+           SET status = 'submitted',
+               assessment_snapshot = NULL,
+               referral_pending = true
+           WHERE id = $1`,
+          [caseId],
+        );
+        const existingJob = await client.query(
+          `SELECT 1 FROM crop_reporting.jobs
+           WHERE case_id = $1 AND kind = 'referral'
+             AND state IN ('queued', 'leased')`,
+          [caseId],
+        );
+        if (!existingJob.rowCount) {
+          await client.query(
+            `INSERT INTO crop_reporting.jobs
+               (id, case_id, kind, attempt_id, payload, state)
+             VALUES ($1, $2, 'referral', $3, $4::jsonb, 'queued')`,
+            [
+              randomUUID(),
+              caseId,
+              randomUUID(),
+              JSON.stringify({
+                caseId,
+                farmerId: caseRes.rows[0].farmer_id,
+                woredaId: caseRes.rows[0].woreda_id,
+                reason: 'clearer_photo_submitted',
+              }),
+            ],
+          );
+        }
       }
 
       const updated = await client.query<CaseRow>(
@@ -890,13 +931,22 @@ export class CropRepository {
         return;
       }
 
+      // CR-006: asking for a clearer photo is not a final answer. The case
+      // waits on the farmer in photo_requested until a replacement photo
+      // is uploaded (see attachPhotoAndQueueAssessment).
       await client.query(
         `UPDATE crop_reporting.cases
-         SET status = 'answered',
+         SET status = $3,
              referral_pending = false,
              reply_snapshot = $2::jsonb
          WHERE id = $1`,
-        [event.caseId, JSON.stringify(reply)],
+        [
+          event.caseId,
+          JSON.stringify(reply),
+          reply.action === 'request_clearer_photo'
+            ? 'photo_requested'
+            : 'answered',
+        ],
       );
 
       await client.query(
@@ -1004,11 +1054,12 @@ export class CropRepository {
 
       const caseRes = await client.query<{
         status: string;
+        referral_pending: boolean;
         farmer_id: string;
         woreda_id: string;
         deleted_at: Date | null;
       }>(
-        `SELECT status, farmer_id, woreda_id, deleted_at
+        `SELECT status, referral_pending, farmer_id, woreda_id, deleted_at
          FROM crop_reporting.cases
          WHERE id = $1
          FOR UPDATE`,
@@ -1020,14 +1071,19 @@ export class CropRepository {
       }
 
       const row = caseRes.rows[0];
+      // referral_pending covers a clearer-photo resubmission (CR-006):
+      // its re-referral is already queued, so a confident assessment must
+      // not move the case to assessed or queue a second referral.
       const alreadyReferredOrAnswered =
-        row.status === 'referred' || row.status === 'answered';
+        row.status === 'referred' ||
+        row.status === 'answered' ||
+        row.referral_pending;
 
       if (assessment.outcome === 'successful') {
         await client.query(
           `UPDATE crop_reporting.cases
            SET assessment_snapshot = $2::jsonb,
-               status = CASE WHEN status IN ('referred', 'answered') THEN status ELSE 'assessed' END
+               status = CASE WHEN status IN ('referred', 'answered') OR referral_pending THEN status ELSE 'assessed' END
            WHERE id = $1`,
           [caseId, JSON.stringify(assessment)],
         );
@@ -1037,7 +1093,7 @@ export class CropRepository {
       await client.query(
         `UPDATE crop_reporting.cases
          SET assessment_snapshot = $2::jsonb,
-             referral_pending = CASE WHEN status IN ('referred', 'answered') THEN referral_pending ELSE true END
+             referral_pending = CASE WHEN status IN ('referred', 'answered') OR referral_pending THEN referral_pending ELSE true END
          WHERE id = $1`,
         [caseId, JSON.stringify(assessment)],
       );

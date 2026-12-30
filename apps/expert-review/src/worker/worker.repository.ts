@@ -71,7 +71,13 @@ const REFERRAL_SELECT = `
          p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at,
          p.correction_verdict, p.corrected_label
   FROM expert_review.referrals r
-  LEFT JOIN expert_review.replies p ON p.referral_id = r.id
+  LEFT JOIN LATERAL (
+    SELECT id, action, message, created_at, correction_verdict, corrected_label
+    FROM expert_review.replies
+    WHERE referral_id = r.id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1
+  ) p ON true
 `;
 
 function encodeCursor(createdAt: Date, id: string): string {
@@ -315,11 +321,10 @@ export class WorkerRepository {
       return row.response;
     }
 
-    const existing = await client.query(
-      `SELECT 1 FROM expert_review.replies WHERE referral_id = $1`,
-      [input.referralId],
-    );
-    if (existing.rowCount) throw new ConflictError();
+    // One reply per round (CR-006): an answered referral cannot be
+    // replied to again, but a referral reopened after a clearer photo
+    // (status open, earlier reply on file) accepts a new reply.
+    if (locked.rows[0].status === 'answered') throw new ConflictError();
 
     const replyId = randomUUID();
     const inserted = await client.query<{

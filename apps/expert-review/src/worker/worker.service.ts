@@ -162,7 +162,7 @@ export class WorkerService {
       idempotencyKey,
     );
     const decision = decideReply({
-      hasReply: row.reply !== null,
+      hasReply: row.status === 'answered' && row.reply !== null,
       stored,
       requestHash,
     });
@@ -216,9 +216,17 @@ function withLocalReply(
   row: ReferralRecord,
 ): CaseViewDto {
   if (!row.reply) return cropCase;
+  if (row.status !== 'answered') {
+    // Reopened after a clearer photo (CR-006): the earlier reply is
+    // history, the case is waiting on the worker again.
+    return { ...cropCase, workerReply: row.reply };
+  }
   return {
     ...cropCase,
-    status: 'answered',
+    status:
+      row.reply.action === 'request_clearer_photo'
+        ? 'photo_requested'
+        : 'answered',
     referralPending: false,
     workerReply: row.reply,
   };

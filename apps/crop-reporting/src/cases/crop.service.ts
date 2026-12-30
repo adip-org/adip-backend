@@ -581,6 +581,11 @@ export class CropService implements OnModuleInit, OnModuleDestroy {
     if (this.ai && !updated.assessment) {
       void this.processPendingAssessments(caseId);
     }
+    if (updated.referralPending) {
+      // Clearer-photo resubmission (CR-006) queues a re-referral in the
+      // same transaction; deliver it now, the poller retries if down.
+      void this.processPendingReferrals();
+    }
     return updated;
   }
 
