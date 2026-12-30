@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.6.0
+  version: 0.7.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
@@ -10,7 +10,9 @@ info:
     farmer edit/delete of a submitted report before a worker opens the
     referral (PATCH/DELETE /cases/{caseId}, internal referral state/cancel,
     CR-007; 0.5.0 is claimed by the unmerged CR-006 photo-resubmission PR,
-    renumber at merge if the order changes).
+    renumber at merge if the order changes). v0.7.0 adds multiple photos
+    per case, maximum 5, AI assessed on the first photo only
+    (Case.photoIds, CR-013).
 paths:
   /auth/login/password:
     post:
@@ -961,7 +963,10 @@ paths:
       operationId: crop_reporting_post_cases_caseId_photos
       tags:
       - crop-reporting
-      description: Draft interface; review with component owner.
+      description: Upload one photo (multipart field photo, Idempotency-Key
+        required). CR-013 - a case may carry up to 5 photos; the sixth upload
+        returns 409. The AI assessment runs on the first photo only; extra
+        photos are for the extension worker.
       servers:
       - url: http://localhost:3002/v1
       security:
@@ -2931,6 +2936,14 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Newest photo (the current one); null when none.
+        photoIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          description: Every photo on the case, oldest first (CR-013).
         referralPending:
           type: boolean
         assessment:
@@ -2953,6 +2966,7 @@ components:
       - symptoms
       - status
       - photoId
+      - photoIds
       - referralPending
       - assessment
       - workerReply
