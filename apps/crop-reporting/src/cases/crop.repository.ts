@@ -34,7 +34,11 @@ interface CaseRow {
   assessment_snapshot: AssessmentDto | null;
   reply_snapshot: ReplyDto | null;
   photo_id: string | null;
+  photo_ids: string[];
 }
+
+/** CR-013: a case may carry at most this many photos. */
+export const MAX_PHOTOS_PER_CASE = 5;
 
 export interface PhotoMeta {
   id: string;
@@ -73,6 +77,7 @@ function mapCaseRow(r: CaseRow): CaseDto {
     symptoms: r.symptoms,
     status: r.status,
     photoId: r.photo_id,
+    photoIds: r.photo_ids ?? [],
     referralPending: r.referral_pending,
     assessment: r.assessment_snapshot,
     workerReply: r.reply_snapshot,
@@ -82,17 +87,29 @@ function mapCaseRow(r: CaseRow): CaseDto {
   };
 }
 
+// CR-013: photos are aggregated, not joined, so a case with several
+// photos still yields exactly one row. photo_id is the newest photo
+// (the current one); photo_ids lists every photo oldest first.
 const CASE_SELECT = `
   SELECT
     c.id, c.farmer_id, c.woreda_id, a.name AS woreda_name,
     c.crop_id, cr.name AS crop_name, c.symptoms, c.status,
     c.referral_pending, c.created_at, c.referred_at,
     c.assessment_snapshot, c.reply_snapshot,
-    p.id AS photo_id
+    (SELECT p.id FROM crop_reporting.photos p
+      WHERE p.case_id = c.id
+      ORDER BY p.created_at DESC, p.id DESC
+      LIMIT 1) AS photo_id,
+    COALESCE(
+      (SELECT array_agg(p.id ORDER BY p.created_at ASC, p.id ASC)
+         FROM crop_reporting.photos p
+        WHERE p.case_id = c.id),
+      '{}'::uuid[]
+    ) AS photo_ids
   FROM crop_reporting.cases c
   JOIN crop_reporting.crops cr ON cr.id = c.crop_id
   LEFT JOIN auth.admin_areas a ON a.id = c.woreda_id
-  LEFT JOIN crop_reporting.photos p ON p.case_id = c.id
+  WHERE c.deleted_at IS NULL
 `;
 
 @Injectable()
@@ -247,7 +264,7 @@ export class CropRepository {
       );
 
       const created = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1`,
+        `${CASE_SELECT} AND c.id = $1`,
         [caseId],
       );
       const dto = mapCaseRow(created.rows[0]);
@@ -271,11 +288,16 @@ export class CropRepository {
   ): Promise<CaseDto> {
     return withTransaction(this.pool, async (client) => {
       const existing = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
+        `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
         [caseId, farmerId],
       );
       if (!existing.rowCount) throw new NotFoundError();
       const row = existing.rows[0];
+      if (row.status === 'answered' || row.reply_snapshot) {
+        throw new ConflictError(
+          'An extension worker has already replied to this report, so it can no longer be changed or deleted.',
+        );
+      }
 
       const nextCropId = patch.cropId ?? row.crop_id;
       const nextWoredaId = patch.woredaId ?? row.woreda_id;
@@ -309,10 +331,57 @@ export class CropRepository {
       );
 
       const updated = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1`,
+        `${CASE_SELECT} AND c.id = $1`,
         [caseId],
       );
       return mapCaseRow(updated.rows[0]);
+    });
+  }
+
+  /**
+   * CR-007 soft delete: the row stays for audit/reporting integrity but is
+   * invisible to every case query (CASE_SELECT filters deleted_at), queued
+   * assessment/referral jobs are failed so nothing is dispatched for it,
+   * and the caller removes the photo assets. Returns the photo public_ids
+   * to delete from storage.
+   */
+  async deleteCase(
+    caseId: string,
+    farmerId: string,
+  ): Promise<{ photoPublicIds: string[] }> {
+    return withTransaction(this.pool, async (client) => {
+      const existing = await client.query<CaseRow>(
+        `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
+        [caseId, farmerId],
+      );
+      if (!existing.rowCount) throw new NotFoundError();
+      const row = existing.rows[0];
+      if (row.status === 'answered' || row.reply_snapshot) {
+        throw new ConflictError(
+          'An extension worker has already replied to this report, so it can no longer be changed or deleted.',
+        );
+      }
+      const photos = await client.query<{ public_id: string | null }>(
+        'SELECT public_id FROM crop_reporting.photos WHERE case_id = $1',
+        [caseId],
+      );
+      await client.query(
+        `UPDATE crop_reporting.cases
+         SET deleted_at = now(), referral_pending = false
+         WHERE id = $1`,
+        [caseId],
+      );
+      await client.query(
+        `UPDATE crop_reporting.jobs
+         SET state = 'failed', lease_until = NULL
+         WHERE case_id = $1 AND state IN ('queued', 'leased')`,
+        [caseId],
+      );
+      return {
+        photoPublicIds: photos.rows
+          .map((r) => r.public_id)
+          .filter((id): id is string => Boolean(id)),
+      };
     });
   }
 
@@ -332,7 +401,7 @@ export class CropRepository {
 
     const { rows } = await this.pool.query<CaseRow>(
       `${CASE_SELECT}
-       WHERE c.farmer_id = $1 ${cursorClause}
+       AND c.farmer_id = $1 ${cursorClause}
        ORDER BY c.created_at DESC, c.id DESC
        LIMIT $2`,
       params,
@@ -384,7 +453,7 @@ export class CropRepository {
 
     const { rows } = await this.pool.query<CaseRow>(
       `${CASE_SELECT}
-       WHERE ${clauses.join(' AND ')}
+       AND ${clauses.join(' AND ')}
        ORDER BY c.created_at DESC, c.id DESC
        LIMIT $2`,
       params,
@@ -401,7 +470,7 @@ export class CropRepository {
 
   async getCaseForFarmer(caseId: string, farmerId: string): Promise<CaseDto> {
     const { rows } = await this.pool.query<CaseRow>(
-      `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2`,
+      `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2`,
       [caseId, farmerId],
     );
     if (!rows.length) throw new NotFoundError();
@@ -413,7 +482,7 @@ export class CropRepository {
     woredaIds?: string[],
   ): Promise<CaseDto> {
     const { rows } = await this.pool.query<CaseRow>(
-      `${CASE_SELECT} WHERE c.id = $1`,
+      `${CASE_SELECT} AND c.id = $1`,
       [caseId],
     );
     if (!rows.length) throw new NotFoundError();
@@ -439,7 +508,7 @@ export class CropRepository {
   ): Promise<CaseDto | null> {
     const route = `POST:/cases/${caseId}/photos`;
     const caseRes = await this.pool.query<CaseRow>(
-      `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2`,
+      `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2`,
       [caseId, farmerId],
     );
     if (!caseRes.rowCount) throw new NotFoundError();
@@ -465,8 +534,10 @@ export class CropRepository {
       throw new ConflictError('Upload already in progress.');
     }
 
-    if (caseRes.rows[0].photo_id) {
-      throw new ConflictError('This case already has a photo.');
+    if (caseRes.rows[0].photo_ids.length >= MAX_PHOTOS_PER_CASE) {
+      throw new ConflictError(
+        `This case already has the maximum of ${MAX_PHOTOS_PER_CASE} photos.`,
+      );
     }
     return null;
   }
@@ -484,7 +555,7 @@ export class CropRepository {
 
     return withTransaction(this.pool, async (client) => {
       const caseRes = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
+        `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
         [caseId, farmerId],
       );
       if (!caseRes.rowCount) throw new NotFoundError();
@@ -513,8 +584,11 @@ export class CropRepository {
         throw new ConflictError('Upload already in progress.');
       }
 
-      if (caseRes.rows[0].photo_id) {
-        throw new ConflictError('This case already has a photo.');
+      const existingPhotoCount = caseRes.rows[0].photo_ids.length;
+      if (existingPhotoCount >= MAX_PHOTOS_PER_CASE) {
+        throw new ConflictError(
+          `This case already has the maximum of ${MAX_PHOTOS_PER_CASE} photos.`,
+        );
       }
 
       await client.query(
@@ -545,26 +619,33 @@ export class CropRepository {
         ],
       );
 
-      const attemptId = randomUUID();
-      await client.query(
-        `INSERT INTO crop_reporting.jobs
-           (id, case_id, kind, attempt_id, payload, state)
-         VALUES ($1, $2, 'assessment', $3, $4::jsonb, 'queued')`,
-        [
-          randomUUID(),
-          caseId,
-          attemptId,
-          JSON.stringify({
-            attemptId,
+      // CR-013: the AI assessment runs on the FIRST photo only. Extra
+      // photos are for the extension worker; re-assessing on every upload
+      // would spend AI calls and could flip a result the farmer/worker
+      // already saw. (Photo resubmission after request_clearer_photo,
+      // CR-006, is the deliberate exception and re-queues explicitly.)
+      if (existingPhotoCount === 0) {
+        const attemptId = randomUUID();
+        await client.query(
+          `INSERT INTO crop_reporting.jobs
+             (id, case_id, kind, attempt_id, payload, state)
+           VALUES ($1, $2, 'assessment', $3, $4::jsonb, 'queued')`,
+          [
+            randomUUID(),
             caseId,
-            photoId,
-            cropId: caseRes.rows[0].crop_id,
-          }),
-        ],
-      );
+            attemptId,
+            JSON.stringify({
+              attemptId,
+              caseId,
+              photoId,
+              cropId: caseRes.rows[0].crop_id,
+            }),
+          ],
+        );
+      }
 
       const updated = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1`,
+        `${CASE_SELECT} AND c.id = $1`,
         [caseId],
       );
       const dto = mapCaseRow(updated.rows[0]);
@@ -593,7 +674,7 @@ export class CropRepository {
               p.public_id, p.secure_url, p.mime
        FROM crop_reporting.photos p
        JOIN crop_reporting.cases c ON c.id = p.case_id
-       WHERE p.case_id = $1 AND p.id = $2`,
+       WHERE p.case_id = $1 AND p.id = $2 AND c.deleted_at IS NULL`,
       [caseId, photoId],
     );
     if (!rows.length) throw new NotFoundError();
@@ -630,7 +711,7 @@ export class CropRepository {
     const route = `POST:/cases/${caseId}/refer`;
     return withTransaction(this.pool, async (client) => {
       const caseRes = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
+        `${CASE_SELECT} AND c.id = $1 AND c.farmer_id = $2 FOR UPDATE OF c`,
         [caseId, farmerId],
       );
       if (!caseRes.rowCount) throw new NotFoundError();
@@ -685,7 +766,7 @@ export class CropRepository {
       }
 
       const updated = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1`,
+        `${CASE_SELECT} AND c.id = $1`,
         [caseId],
       );
       const dto = mapCaseRow(updated.rows[0]);
@@ -759,7 +840,7 @@ export class CropRepository {
         [caseId],
       );
       const updated = await client.query<CaseRow>(
-        `${CASE_SELECT} WHERE c.id = $1`,
+        `${CASE_SELECT} AND c.id = $1`,
         [caseId],
       );
       if (!updated.rowCount) throw new NotFoundError();
@@ -785,8 +866,12 @@ export class CropRepository {
       );
       if (seen.rowCount) return;
 
-      const caseRes = await client.query<{ id: string; farmer_id: string }>(
-        'SELECT id, farmer_id FROM crop_reporting.cases WHERE id = $1 FOR UPDATE',
+      const caseRes = await client.query<{
+        id: string;
+        farmer_id: string;
+        deleted_at: Date | null;
+      }>(
+        'SELECT id, farmer_id, deleted_at FROM crop_reporting.cases WHERE id = $1 FOR UPDATE',
         [event.caseId],
       );
       if (
@@ -794,6 +879,15 @@ export class CropRepository {
         caseRes.rows[0].farmer_id !== event.recipientId
       ) {
         throw new NotFoundError();
+      }
+      if (caseRes.rows[0].deleted_at) {
+        // CR-007: farmer deleted the report before this reply was projected.
+        // Record the event as processed and drop the projection.
+        await client.query(
+          'INSERT INTO crop_reporting.processed_events (event_id) VALUES ($1)',
+          [event.eventId],
+        );
+        return;
       }
 
       await client.query(
@@ -912,14 +1006,16 @@ export class CropRepository {
         status: string;
         farmer_id: string;
         woreda_id: string;
+        deleted_at: Date | null;
       }>(
-        `SELECT status, farmer_id, woreda_id
+        `SELECT status, farmer_id, woreda_id, deleted_at
          FROM crop_reporting.cases
          WHERE id = $1
          FOR UPDATE`,
         [caseId],
       );
-      if (!caseRes.rowCount) {
+      if (!caseRes.rowCount || caseRes.rows[0].deleted_at) {
+        // CR-007: deleted while assessment was in flight; never refer it.
         return { shouldRefer: false, referralTarget: null };
       }
 

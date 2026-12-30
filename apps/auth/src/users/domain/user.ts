@@ -4,6 +4,7 @@ export const ACCOUNT_STATUSES = [
   'active',
   'pending_approval',
   'suspended',
+  'rejected',
 ] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 

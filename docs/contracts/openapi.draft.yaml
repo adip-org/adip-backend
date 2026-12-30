@@ -1,13 +1,19 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.5.0
+  version: 0.10.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
     own-profile operations (/me/profile, /me/password). v0.4.0 adds FCM device
-    tokens for OS push (/notifications/device-tokens, CR-004). v0.5.0 adds
-    own-account export (/me/export, CR-015, auth data only).
+    tokens for OS push (/notifications/device-tokens, CR-004). v0.6.0 adds
+    farmer edit/delete of a submitted report before a worker opens the
+    referral (PATCH/DELETE /cases/{caseId}, internal referral state/cancel,
+    CR-007; 0.5.0 is claimed by the unmerged CR-006 photo-resubmission PR,
+    renumber at merge if the order changes). v0.7.0 adds multiple photos
+    per case, maximum 5, AI assessed on the first photo only
+    (Case.photoIds, CR-013). v0.10.0 adds own-account export (/me/export,
+    CR-015, auth data only).
 paths:
   /auth/login/password:
     post:
@@ -158,6 +164,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       x-roles: []
+  /auth/password-reset/request:
+    post:
+      operationId: auth_post_auth_password_reset_request
+      tags:
+      - auth
+      description: 'CR-010: request an SMS one-time code to reset the password. Always 202 with the same generic body, whether or not the phone is registered. Per-IP and per-phone rate limited.'
+      servers:
+      - url: http://localhost:3001/v1
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '202':
+          description: Accepted (generic; does not reveal registration)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetAccepted'
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/password-reset/confirm:
+    post:
+      operationId: auth_post_auth_password_reset_confirm
+      tags:
+      - auth
+      description: 'CR-010: set a new password with the SMS code. One generic INVALID_RESET_CODE error for unknown, expired, exhausted or wrong codes.'
+      servers:
+      - url: http://localhost:3001/v1
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+      responses:
+        '204':
+          description: Password updated
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid reset code (generic)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /auth/logout:
     post:
       operationId: auth_post_auth_logout
@@ -353,6 +429,175 @@ paths:
       x-roles:
       - farmer
       - extension_worker
+  /internal/worker-approvals:
+    get:
+      operationId: auth_get_internal_worker_approvals
+      tags:
+      - auth
+      description: Pending extension workers, oldest sign-up first. Internal only, admin-console service credential (CR-011). Contains phone numbers for the deciding office; never for clients, never logged.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PendingWorker'
+                required:
+                - items
+                additionalProperties: false
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/worker-approvals/{userId}/approve:
+    post:
+      operationId: auth_post_internal_worker_approvals_approve
+      tags:
+      - auth
+      description: Approve a pending worker; assigns woredaIds (default the requested woreda) in one transaction. Safe to retry for an already-active worker. Non-pending worker is 409 WORKER_NOT_PENDING. Internal only, admin-console credential (CR-011).
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                woredaIds:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: string
+                    format: uuid
+                staffId:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+              additionalProperties: false
+      responses:
+        '201':
+          description: Approved (or already active; current assignments returned)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerApproval'
+        '400':
+          description: Validation (a woredaId is not a woreda)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found (unknown or not a worker)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (WORKER_NOT_PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /internal/worker-approvals/{userId}/reject:
+    post:
+      operationId: auth_post_internal_worker_approvals_reject
+      tags:
+      - auth
+      description: Reject a pending worker (status rejected; sign-in refused generically). Safe to retry. Non-pending worker is 409 WORKER_NOT_PENDING. The optional reason is not stored in this slice. Internal only, admin-console credential (CR-011).
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - serviceCredential: []
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+              additionalProperties: false
+      responses:
+        '201':
+          description: Rejected (or already rejected)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerRejection'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (caller not admin-console)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found (unknown or not a worker)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (WORKER_NOT_PENDING)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /me/export:
     get:
       operationId: auth_get_me_export
@@ -719,6 +964,125 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CaseInput'
+    patch:
+      operationId: crop_reporting_patch_cases_caseId
+      tags:
+      - crop-reporting
+      description: Farmer edits their report (cropId, symptoms, woredaId; all
+        optional). CR-007 rule - only before an extension worker opens the
+        referral and never after a reply; 409 after that.
+      servers:
+      - url: http://localhost:3002/v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Case'
+        '400':
+          description: Validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Worker already opened or answered the referral (CR-007)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseUpdate'
+    delete:
+      operationId: crop_reporting_delete_cases_caseId
+      tags:
+      - crop-reporting
+      description: Farmer deletes their report (CR-007). Only before an
+        extension worker opens the referral; the referral is cancelled in
+        expert-review first. Soft delete - the case disappears from every
+        farmer/worker view and its photo assets are removed.
+      servers:
+      - url: http://localhost:3002/v1
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Worker already opened or answered the referral (CR-007)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: *id003
     get:
       operationId: crop_reporting_get_cases_caseId
       tags:
@@ -877,7 +1241,10 @@ paths:
       operationId: crop_reporting_post_cases_caseId_photos
       tags:
       - crop-reporting
-      description: Draft interface; review with component owner.
+      description: Upload one photo (multipart field photo, Idempotency-Key
+        required). CR-013 - a case may carry up to 5 photos; the sixth upload
+        returns 409. The AI assessment runs on the first photo only; extra
+        photos are for the extension worker.
       servers:
       - url: http://localhost:3002/v1
       security:
@@ -1668,6 +2035,102 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReferralRequest'
+  /internal/referrals/case/{caseId}:
+    get:
+      operationId: expert_review_get_internal_referrals_case_caseId
+      tags:
+      - expert-review
+      description: CR-007 - referral state (exists, status, opened) for the crop-reporting edit/delete rule. Crop-reporting caller only.
+      servers:
+      - url: http://localhost:3004/v1
+      security:
+      - serviceCredential: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralState'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Worker already opened or answered the referral (CR-007)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - internal
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: *id003
+  /internal/referrals/case/{caseId}/cancel:
+    post:
+      operationId: expert_review_post_internal_referrals_case_caseId_cancel
+      tags:
+      - expert-review
+      description: CR-007 - atomically cancel an unopened referral when the farmer deletes the report. Idempotent when none or already cancelled; 409 when opened or answered. Crop-reporting caller only.
+      servers:
+      - url: http://localhost:3004/v1
+      security:
+      - serviceCredential: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReferralState'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Worker already opened or answered the referral (CR-007)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - internal
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema: *id003
   /internal/replies/{replyId}:
     get:
       operationId: expert_review_get_internal_replies_replyId
@@ -2558,6 +3021,67 @@ components:
       - staffId
       - woredas
       additionalProperties: false
+    PendingWorker:
+      type: object
+      description: A worker waiting for an office decision. Internal only (CR-011); never returned to clients.
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+          description: E.164, for the deciding office only
+          pattern: ^+251[79][0-9]{8}$
+        requestedWoreda:
+          oneOf:
+          - $ref: '#/components/schemas/WoredaRef'
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - fullName
+      - phone
+      - requestedWoreda
+      - createdAt
+      additionalProperties: false
+    WorkerApproval:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - active
+        woredaIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - id
+      - status
+      - woredaIds
+      additionalProperties: false
+    WorkerRejection:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - rejected
+      required:
+      - id
+      - status
+      additionalProperties: false
     AccountExport:
       type: object
       description: Own account export (GET /me/export, CR-015). Auth-service data only; never returned for another user, never contains a password hash.
@@ -2581,7 +3105,7 @@ components:
             phone:
               type: string
               description: E.164
-              pattern: ^+251[79][0-9]{8}$
+              pattern: '^\+251[79][0-9]{8}$'
             staffId:
               type:
               - string
@@ -2596,6 +3120,7 @@ components:
               - active
               - pending_approval
               - suspended
+              - rejected
             createdAt:
               type: string
               format: date-time
@@ -2662,6 +3187,37 @@ components:
       - message
       - requestId
       additionalProperties: false
+    PasswordResetRequest:
+      type: object
+      properties:
+        phone: *id008
+      required:
+      - phone
+      additionalProperties: false
+    PasswordResetAccepted:
+      type: object
+      properties:
+        message: *id008
+      required:
+      - message
+      additionalProperties: false
+    PasswordResetConfirm:
+      type: object
+      properties:
+        phone: *id008
+        code:
+          type: string
+          pattern: ^\d{6}$
+        newPassword:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 128
+      required:
+      - phone
+      - code
+      - newPassword
+      additionalProperties: false
     Login:
       type: object
       properties:
@@ -2722,6 +3278,17 @@ components:
       - symptoms
       - woredaId
       additionalProperties: false
+    CaseUpdate:
+      type: object
+      properties:
+        cropId: *id003
+        symptoms:
+          type: string
+          maxLength: 2000
+        woredaId:
+          type: string
+          format: uuid
+      additionalProperties: false
     Assessment:
       type: object
       properties:
@@ -2762,6 +3329,23 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+        correctionVerdict:
+          type: string
+          enum:
+          - correct
+          - partly_correct
+          - incorrect
+          description: 'E03 (CR-009): worker verdict on the preliminary AI label. partly_correct/incorrect require correctedLabel; correct must not carry one.'
+        correctedLabel:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Corrected issue label shown to the farmer.
+        correctionNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Internal note for the project team; never shown to the farmer.
       required:
       - action
       - message
@@ -2776,12 +3360,27 @@ components:
         caseId:
           type: string
           format: uuid
+        correctionVerdict:
+          type:
+          - string
+          - 'null'
+          enum:
+          - correct
+          - partly_correct
+          - incorrect
+          - null
+        correctedLabel:
+          type:
+          - string
+          - 'null'
       required:
       - id
       - action
       - message
       - createdAt
       - caseId
+      - correctionVerdict
+      - correctedLabel
       additionalProperties: false
     Case:
       type: object
@@ -2795,6 +3394,14 @@ components:
           - string
           - 'null'
           format: uuid
+          description: Newest photo (the current one); null when none.
+        photoIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 5
+          description: Every photo on the case, oldest first (CR-013).
         referralPending:
           type: boolean
         assessment:
@@ -2817,6 +3424,7 @@ components:
       - symptoms
       - status
       - photoId
+      - photoIds
       - referralPending
       - assessment
       - workerReply
@@ -2954,6 +3562,27 @@ components:
       required:
       - id
       - caseId
+      additionalProperties: false
+    ReferralState:
+      type: object
+      properties:
+        exists:
+          type: boolean
+        status:
+          type:
+          - string
+          - 'null'
+          enum:
+          - open
+          - answered
+          - cancelled
+          - null
+        opened:
+          type: boolean
+      required:
+      - exists
+      - status
+      - opened
       additionalProperties: false
     Identity:
       type: object

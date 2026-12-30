@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -108,6 +109,21 @@ export class CropController {
     @Body() body: UpdateCaseDto,
   ): Promise<CaseDto> {
     return this.crops.updateCase(caseId, user, body);
+  }
+
+  /**
+   * DELETE /v1/cases/{caseId}: farmer deletes their report (CR-007).
+   * Only before an extension worker opens the referral; 409 after that.
+   * The referral (if any) is cancelled in expert-review first.
+   */
+  @Delete('cases/:caseId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles('farmer')
+  async deleteCase(
+    @Param('caseId', new ParseUUIDPipe({ version: '4' })) caseId: string,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.crops.deleteCase(caseId, user);
   }
 
   /** GET /v1/cases */

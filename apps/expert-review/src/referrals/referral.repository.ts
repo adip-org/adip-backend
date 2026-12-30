@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { ConflictError, InjectPool, withTransaction } from '@app/common';
-import { ReferralAckDto, ReferralRequestDto } from './dto/referral.dto';
+import {
+  ReferralAckDto,
+  ReferralRequestDto,
+  ReferralStateDto,
+} from './dto/referral.dto';
 
 @Injectable()
 export class ReferralRepository {
@@ -35,5 +39,51 @@ export class ReferralRepository {
       if (!existing.rowCount) throw new ConflictError();
       return { id: existing.rows[0].id, caseId: existing.rows[0].case_id };
     });
+  }
+
+  /** CR-007: state of the referral for a case (exists=false when none). */
+  async stateForCase(caseId: string): Promise<ReferralStateDto> {
+    const { rows } = await this.pool.query<{
+      status: 'open' | 'answered' | 'cancelled';
+      opened_at: Date | null;
+    }>(
+      `SELECT status, opened_at FROM expert_review.referrals
+       WHERE case_id = $1`,
+      [caseId],
+    );
+    if (!rows.length) return { exists: false, status: null, opened: false };
+    return {
+      exists: true,
+      status: rows[0].status,
+      opened: rows[0].opened_at !== null,
+    };
+  }
+
+  /**
+   * CR-007: cancel the referral for a case the farmer is deleting. Atomic:
+   * the UPDATE only lands while the referral is open and unopened, so a
+   * worker opening it concurrently either wins (cancel then conflicts) or
+   * loses (their open then sees a cancelled referral). Idempotent when
+   * there is no referral or it is already cancelled.
+   */
+  async cancelForCase(caseId: string): Promise<ReferralStateDto> {
+    const updated = await this.pool.query<{
+      status: 'cancelled';
+      opened_at: Date | null;
+    }>(
+      `UPDATE expert_review.referrals
+       SET status = 'cancelled'
+       WHERE case_id = $1 AND status = 'open' AND opened_at IS NULL
+       RETURNING status, opened_at`,
+      [caseId],
+    );
+    if (updated.rowCount) {
+      return { exists: true, status: 'cancelled', opened: false };
+    }
+    const state = await this.stateForCase(caseId);
+    if (!state.exists || state.status === 'cancelled') return state;
+    throw new ConflictError(
+      'An extension worker has already opened this report, so it can no longer be changed or deleted.',
+    );
   }
 }

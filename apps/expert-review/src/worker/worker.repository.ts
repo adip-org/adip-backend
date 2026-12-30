@@ -8,7 +8,7 @@ import {
   ValidationError,
   withTransaction,
 } from '@app/common';
-import { ReplyDto } from './dto/worker.dto';
+import { CorrectionVerdict, ReplyDto } from './dto/worker.dto';
 
 export interface StoredReply {
   id: string;
@@ -16,6 +16,8 @@ export interface StoredReply {
   message: string;
   createdAt: string;
   caseId: string;
+  correctionVerdict: CorrectionVerdict | null;
+  correctedLabel: string | null;
 }
 
 export interface ReferralRecord {
@@ -24,7 +26,7 @@ export interface ReferralRecord {
   farmerId: string;
   woredaId: string;
   reason: string;
-  status: 'open' | 'answered';
+  status: 'open' | 'answered' | 'cancelled';
   createdAt: Date;
   reply: StoredReply | null;
 }
@@ -42,6 +44,10 @@ export interface CommitReplyInput {
   requestHash: string;
   action: 'advise' | 'request_clearer_photo';
   message: string;
+  correctionVerdict: CorrectionVerdict | null;
+  correctedLabel: string | null;
+  /** Internal only: stored on the reply row, never returned in ReplyDto. */
+  correctionNote: string | null;
 }
 
 interface ReferralSqlRow {
@@ -50,17 +56,20 @@ interface ReferralSqlRow {
   farmer_id: string;
   woreda_id: string;
   reason: string;
-  status: 'open' | 'answered';
+  status: 'open' | 'answered' | 'cancelled';
   created_at: Date;
   reply_id: string | null;
   action: 'advise' | 'request_clearer_photo' | null;
   message: string | null;
   reply_created_at: Date | null;
+  correction_verdict: CorrectionVerdict | null;
+  corrected_label: string | null;
 }
 
 const REFERRAL_SELECT = `
   SELECT r.id, r.case_id, r.farmer_id, r.woreda_id, r.reason, r.status, r.created_at,
-         p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at
+         p.id AS reply_id, p.action, p.message, p.created_at AS reply_created_at,
+         p.correction_verdict, p.corrected_label
   FROM expert_review.referrals r
   LEFT JOIN expert_review.replies p ON p.referral_id = r.id
 `;
@@ -110,6 +119,8 @@ function mapRow(row: ReferralSqlRow): ReferralRecord {
             message: row.message,
             createdAt: row.reply_created_at.toISOString(),
             caseId: row.case_id,
+            correctionVerdict: row.correction_verdict,
+            correctedLabel: row.corrected_label,
           }
         : null,
   };
@@ -152,7 +163,7 @@ export class WorkerRepository {
     }
     const { rows } = await this.pool.query<ReferralSqlRow>(
       `${REFERRAL_SELECT}
-       WHERE r.woreda_id = ANY($1::uuid[])
+       WHERE r.woreda_id = ANY($1::uuid[]) AND r.status <> 'cancelled'
        ${cursorClause}
        ORDER BY r.created_at DESC, r.id DESC
        LIMIT $2`,
@@ -176,6 +187,22 @@ export class WorkerRepository {
     return rows[0] ? mapRow(rows[0]) : null;
   }
 
+  /**
+   * CR-007: first time a worker opens the referral detail, stamp it. From
+   * then on the farmer can no longer edit or delete the report. Idempotent:
+   * later opens keep the first opener/time. Cancelled referrals (farmer
+   * deleted the report) are not stamped.
+   */
+  async markOpened(referralId: string, workerId: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE expert_review.referrals
+       SET opened_at = COALESCE(opened_at, now()),
+           opened_by = COALESCE(opened_by, $2)
+       WHERE id = $1 AND status = 'open'`,
+      [referralId, workerId],
+    );
+  }
+
   async getReplyById(replyId: string): Promise<StoredReply | null> {
     const { rows } = await this.pool.query<{
       id: string;
@@ -183,8 +210,11 @@ export class WorkerRepository {
       message: string;
       created_at: Date;
       case_id: string;
+      correction_verdict: CorrectionVerdict | null;
+      corrected_label: string | null;
     }>(
-      `SELECT id, action, message, created_at, case_id
+      `SELECT id, action, message, created_at, case_id,
+              correction_verdict, corrected_label
        FROM expert_review.replies
        WHERE id = $1`,
       [replyId],
@@ -197,6 +227,8 @@ export class WorkerRepository {
       message: row.message,
       createdAt: row.created_at.toISOString(),
       caseId: row.case_id,
+      correctionVerdict: row.correction_verdict,
+      correctedLabel: row.corrected_label,
     };
   }
 
@@ -245,8 +277,9 @@ export class WorkerRepository {
       woreda_id: string;
       farmer_id: string;
       case_id: string;
+      status: 'open' | 'answered' | 'cancelled';
     }>(
-      `SELECT woreda_id, farmer_id, case_id
+      `SELECT woreda_id, farmer_id, case_id, status
        FROM expert_review.referrals
        WHERE id = $1
        FOR UPDATE`,
@@ -257,6 +290,12 @@ export class WorkerRepository {
       !input.woredaIds.includes(locked.rows[0].woreda_id)
     ) {
       throw new NotFoundError();
+    }
+    if (locked.rows[0].status === 'cancelled') {
+      // CR-007: farmer deleted the report before it was opened.
+      throw new ConflictError(
+        'This report was deleted by the farmer and can no longer be answered.',
+      );
     }
 
     const key = await client.query<{
@@ -289,11 +328,15 @@ export class WorkerRepository {
       message: string;
       created_at: Date;
       case_id: string;
+      correction_verdict: CorrectionVerdict | null;
+      corrected_label: string | null;
     }>(
       `INSERT INTO expert_review.replies
-         (id, referral_id, case_id, worker_id, action, message)
-       VALUES ($1, $2, $3, $4, $5, btrim($6))
-       RETURNING id, action, message, created_at, case_id`,
+         (id, referral_id, case_id, worker_id, action, message,
+          correction_verdict, corrected_label, correction_note)
+       VALUES ($1, $2, $3, $4, $5, btrim($6), $7, $8, $9)
+       RETURNING id, action, message, created_at, case_id,
+                 correction_verdict, corrected_label`,
       [
         replyId,
         input.referralId,
@@ -301,6 +344,9 @@ export class WorkerRepository {
         input.workerId,
         input.action,
         input.message,
+        input.correctionVerdict,
+        input.correctedLabel,
+        input.correctionNote,
       ],
     );
     const reply = inserted.rows[0];
@@ -310,13 +356,17 @@ export class WorkerRepository {
       message: reply.message,
       createdAt: reply.created_at.toISOString(),
       caseId: reply.case_id,
+      correctionVerdict: reply.correction_verdict,
+      correctedLabel: reply.corrected_label,
     };
 
     await client.query(
       `UPDATE expert_review.referrals
-       SET status = 'answered', answered_at = $2
+       SET status = 'answered', answered_at = $2,
+           opened_at = COALESCE(opened_at, $2),
+           opened_by = COALESCE(opened_by, $3)
        WHERE id = $1`,
-      [input.referralId, reply.created_at],
+      [input.referralId, reply.created_at, input.workerId],
     );
     await client.query(
       `INSERT INTO expert_review.outbox
