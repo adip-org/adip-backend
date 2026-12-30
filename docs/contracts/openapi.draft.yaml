@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.9.0
+  version: 0.10.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
@@ -12,7 +12,8 @@ info:
     CR-007; 0.5.0 is claimed by the unmerged CR-006 photo-resubmission PR,
     renumber at merge if the order changes). v0.7.0 adds multiple photos
     per case, maximum 5, AI assessed on the first photo only
-    (Case.photoIds, CR-013).
+    (Case.photoIds, CR-013). v0.10.0 adds own-account export (/me/export,
+    CR-015, auth data only).
 paths:
   /auth/login/password:
     post:
@@ -597,6 +598,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /me/export:
+    get:
+      operationId: auth_get_me_export
+      tags:
+      - auth
+      description: Own account data as a JSON download (CR-015). Auth-service data only; cases, photos, referrals and notifications are not included yet. Rate-limited 5/min.
+      servers:
+      - url: http://localhost:3001/v1
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountExport'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - farmer
+      - extension_worker
   /internal/users/{userId}:
     get:
       operationId: auth_get_internal_users_userId
@@ -3042,6 +3081,62 @@ components:
       required:
       - id
       - status
+      additionalProperties: false
+    AccountExport:
+      type: object
+      description: Own account export (GET /me/export, CR-015). Auth-service data only; never returned for another user, never contains a password hash.
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        account:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            role:
+              type: string
+              enum:
+              - farmer
+              - extension_worker
+            fullName:
+              type: string
+            phone:
+              type: string
+              description: E.164
+              pattern: '^\+251[79][0-9]{8}$'
+            staffId:
+              type:
+              - string
+              - 'null'
+            woredas:
+              type: array
+              items:
+                $ref: '#/components/schemas/WoredaRef'
+            status:
+              type: string
+              enum:
+              - active
+              - pending_approval
+              - suspended
+              - rejected
+            createdAt:
+              type: string
+              format: date-time
+          required:
+          - id
+          - role
+          - fullName
+          - phone
+          - staffId
+          - woredas
+          - status
+          - createdAt
+          additionalProperties: false
+      required:
+      - exportedAt
+      - account
       additionalProperties: false
     ProfileUpdate:
       type: object
