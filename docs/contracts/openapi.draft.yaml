@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FarmWise REST draft for review
-  version: 0.7.0
+  version: 0.8.0
   description: Proposed only; reconcile with live APIs and existing approved contract.
     /v1 prefix on server URLs. Internal service origins shown for documentation, not
     public exposure. v0.2.1 adds required reason field to Referral. v0.3.0 adds
@@ -2903,6 +2903,23 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+        correctionVerdict:
+          type: string
+          enum:
+          - correct
+          - partly_correct
+          - incorrect
+          description: 'E03 (CR-009): worker verdict on the preliminary AI label. partly_correct/incorrect require correctedLabel; correct must not carry one.'
+        correctedLabel:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Corrected issue label shown to the farmer.
+        correctionNote:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Internal note for the project team; never shown to the farmer.
       required:
       - action
       - message
@@ -2917,12 +2934,27 @@ components:
         caseId:
           type: string
           format: uuid
+        correctionVerdict:
+          type:
+          - string
+          - 'null'
+          enum:
+          - correct
+          - partly_correct
+          - incorrect
+          - null
+        correctedLabel:
+          type:
+          - string
+          - 'null'
       required:
       - id
       - action
       - message
       - createdAt
       - caseId
+      - correctionVerdict
+      - correctedLabel
       additionalProperties: false
     Case:
       type: object

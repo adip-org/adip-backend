@@ -113,6 +113,16 @@ export class ReplyDto {
 
   @ApiProperty({ format: 'uuid' })
   caseId!: string;
+
+  /** E03 correction of the preliminary AI assessment (CR-009), if any. */
+  @ApiPropertyOptional({
+    enum: ['correct', 'partly_correct', 'incorrect'],
+    nullable: true,
+  })
+  correctionVerdict!: 'correct' | 'partly_correct' | 'incorrect' | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  correctedLabel!: string | null;
 }
 
 export class CaseDto {

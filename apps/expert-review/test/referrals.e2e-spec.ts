@@ -286,7 +286,46 @@ describe('expert-review referrals (real PostgreSQL)', () => {
       message: 'Water the rows in the morning.',
       createdAt: readCreatedAt(reply.body),
       caseId,
+      correctionVerdict: null,
+      correctedLabel: null,
     });
+  });
+
+  it('passes an AI correction to crop reporting but keeps the note internal (CR-009)', async () => {
+    const caseId = randomUUID();
+    caseIds.push(caseId);
+    const created = await request(app.getHttpServer())
+      .post('/v1/internal/referrals')
+      .set('x-service-token', cropToken)
+      .send({
+        caseId,
+        farmerId,
+        woredaId: woredaA,
+        reason: 'farmer_requested',
+      })
+      .expect(200);
+    const reply = await request(app.getHttpServer())
+      .post(`/v1/worker/referrals/${readId(created.body)}/reply`)
+      .set('Authorization', `Bearer ${workerToken}`)
+      .set('Idempotency-Key', 'reply-correction-1')
+      .send({
+        action: 'advise',
+        message: 'This is rust, not blight. Remove the worst leaves.',
+        correctionVerdict: 'incorrect',
+        correctedLabel: 'Wheat stem rust',
+        correctionNote: 'Pustules are orange-brown.',
+      })
+      .expect(200);
+
+    const found = await request(app.getHttpServer())
+      .get(`/v1/internal/replies/${readId(reply.body)}`)
+      .set('x-service-token', cropToken)
+      .expect(200);
+    expect(found.body).toMatchObject({
+      correctionVerdict: 'incorrect',
+      correctedLabel: 'Wheat stem rust',
+    });
+    expect(found.body).not.toHaveProperty('correctionNote');
   });
 
   it('hides an unknown reply from the internal lookup', async () => {

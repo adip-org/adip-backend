@@ -1,5 +1,10 @@
 import { ConflictError, NotFoundError } from '@app/common';
-import { decideReply, replyRequestHash, WorkerService } from './worker.service';
+import {
+  decideReply,
+  replyRequestHash,
+  validateCorrection,
+  WorkerService,
+} from './worker.service';
 import type { ReplyDto } from './dto/worker.dto';
 
 const workerId = '00000000-0000-4000-8000-000000000003';
@@ -14,6 +19,8 @@ const storedReply: ReplyDto = {
   message: 'Check the lower leaves.',
   createdAt: '2026-12-13T12:00:00.000Z',
   caseId,
+  correctionVerdict: null,
+  correctedLabel: null,
 };
 
 describe('decideReply', () => {
@@ -246,5 +253,74 @@ describe('WorkerService', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(repo.commitReply).not.toHaveBeenCalled();
+  });
+});
+
+describe('validateCorrection (CR-009)', () => {
+  const base = { action: 'advise' as const, message: 'Advice.' };
+
+  it('allows a reply with no correction', () => {
+    expect(() => validateCorrection({ ...base })).not.toThrow();
+  });
+
+  it('allows correct with an internal note and no label', () => {
+    expect(() =>
+      validateCorrection({
+        ...base,
+        correctionVerdict: 'correct',
+        correctionNote: 'Matches the photo.',
+      }),
+    ).not.toThrow();
+  });
+
+  it('allows incorrect with a corrected label', () => {
+    expect(() =>
+      validateCorrection({
+        ...base,
+        correctionVerdict: 'incorrect',
+        correctedLabel: 'Maize streak virus',
+      }),
+    ).not.toThrow();
+  });
+
+  it('rejects partly_correct without a corrected label', () => {
+    expect(() =>
+      validateCorrection({ ...base, correctionVerdict: 'partly_correct' }),
+    ).toThrow();
+  });
+
+  it('rejects a corrected label when the AI was marked correct', () => {
+    expect(() =>
+      validateCorrection({
+        ...base,
+        correctionVerdict: 'correct',
+        correctedLabel: 'Something else',
+      }),
+    ).toThrow();
+  });
+
+  it('rejects a label or note without a verdict', () => {
+    expect(() =>
+      validateCorrection({ ...base, correctedLabel: 'Something else' }),
+    ).toThrow();
+    expect(() =>
+      validateCorrection({ ...base, correctionNote: 'Internal.' }),
+    ).toThrow();
+  });
+
+  it('hashes the correction, so a reused key with a different correction conflicts', () => {
+    const a = replyRequestHash({
+      ...base,
+      correctionVerdict: 'incorrect',
+      correctedLabel: 'Maize streak virus',
+    });
+    const b = replyRequestHash({
+      ...base,
+      correctionVerdict: 'incorrect',
+      correctedLabel: 'Northern leaf blight',
+    });
+    const plain = replyRequestHash({ ...base });
+    expect(a).not.toEqual(b);
+    expect(a).not.toEqual(plain);
   });
 });
